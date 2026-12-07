@@ -38,3 +38,33 @@
   - Implemented 11 App Router route files covering `/api/users`, `/api/session`, `/api/documents`, `/api/documents/import`, `/api/documents/[id]`, `/api/documents/[id]/shares`, `/api/documents/[id]/shares/[userId]`, `/api/documents/[id]/versions/[versionId]/restore`, `/api/documents/[id]/comments`, `/api/documents/[id]/comments/[commentId]`, and `/api/documents/[id]/presence`.
 - **Manual Fixes / Decisions**:
   - Differentiated `404 Document not found` from `403 Forbidden` inside `resolveDocumentRoleOrThrow` while keeping `getUserDocumentRole` returning `null` when missing or unauthorized.
+
+## 2026-12-07 — Clean Architecture & SOLID Refactoring
+- **Prompt**: Refactor backend into a strict Clean Layered Architecture (`src/domain/`, `src/repositories/`, `src/services/`, `src/lib/api-handler.ts`, thin API routes), scaffold `src/lib/api-client.ts` + `src/features/`, and enforce layer rules in `.agent/rules/project-skills.md`.
+- **Outputs**:
+  - **Domain (`src/domain/`)**: Created pure DTOs, `Role`, `AppError` hierarchy in `src/domain/types.ts` and pure RBAC policy functions (`canView`, `canEdit`, `canDelete`, `canManageShares`, `canComment` + assertions) in `src/domain/policies/document-policy.ts` with zero framework/Prisma imports.
+  - **Repositories (`src/repositories/`)**: Defined `IUserRepository`, `IDocumentRepository`, `IShareRepository`, `IVersionRepository`, `ICommentRepository`, `IPresenceRepository` in `interfaces.ts` and implemented concrete Prisma repositories in `src/repositories/prisma/`.
+  - **Services (`src/services/`)**: Implemented `DocumentService`, `ShareService`, `ImportService`, and `CollaborationService` plus Strategy-pattern `.md`/`.txt` parsing in `src/lib/file-parser.ts`.
+  - **Controllers & Frontend Scaffolding**: Added `withErrorHandler` in `src/lib/api-handler.ts`, refactored all 11 API routes into thin controllers, created typed `src/lib/api-client.ts` (`usersApi`, `documentsApi`, `sharesApi`, `versionsApi`, `commentsApi`, `presenceApi`), scaffolded `src/features/{dashboard,editor,sharing,collaboration}`, and updated `.agent/rules/project-skills.md`.
+- **Reasoning & Tradeoffs**:
+  - *Reasoning*: Decoupling pure domain policies and service orchestration from Prisma and Next.js HTTP handlers enables fast, dependency-free Vitest unit testing of RBAC and business logic while keeping API routes concise and uniform.
+  - *Tradeoff*: Adding explicit DTOs, repository interfaces, and service wrappers introduces a modest amount of indirection compared to inline Prisma calls in route handlers, which is worthwhile for testability, maintainability, and strict boundary enforcement.
+
+## 2026-12-07 — Architectural Audit, Mappers, Naming Conventions & DI Container
+- **Prompt**: Perform an architectural audit and hardening pass: zero Prisma leakage, explicit domain mappers, `@@map` snake_case tables + FK indexes, strict naming conventions, `@/lib/container` composition root, and updated `.agent/rules/project-skills.md`.
+- **Outputs**:
+  - Updated [prisma/schema.prisma](file:///d:/amir/data/programing/my%20projects/ajaia-docs/prisma/schema.prisma) with `@@map` snake_case tables (`users`, `documents`, `document_shares`, `document_versions`, `comments`, `document_presence`) and foreign-key indexes.
+  - Organized `src/domain/errors/app.errors.ts`, `src/domain/policies/document.policy.ts`, and `src/domain/types.ts` with zero framework/Prisma imports.
+  - Split repository interfaces into `src/repositories/interfaces/*.repository.interface.ts`, explicit Prisma-to-DTO mappers into `src/repositories/prisma/mappers/*.mapper.ts`, and concrete repositories into `src/repositories/prisma/prisma-*.repository.ts`.
+  - Organized Strategy-pattern parsers (`IFileParser`, `MarkdownFileParser`, `PlainTextFileParser`, `FileParserRegistry`) under `src/services/parsers/`, services under `src/services/*.service.ts`, and wired all dependencies in [src/lib/container.ts](file:///d:/amir/data/programing/my%20projects/ajaia-docs/src/lib/container.ts).
+  - Updated all API routes and `src/lib/auth.ts` to consume services from `@/lib/container`, and documented the full architecture in `.agent/rules/project-skills.md`.
+- **Verification**:
+  - `npx prisma generate`, `npx prisma db push --accept-data-loss`, `npx prisma db seed`, `npx tsc --noEmit`, and `npm run lint` all passed cleanly.
+
+## 2026-12-07 — Final Structural Polish (Prisma Root & Infrastructure Layer)
+- **Prompt**: Move Prisma generated client into `prisma/generated/client`, move repository contracts into `src/domain/repositories/`, move concrete Prisma repositories and mappers into `src/infrastructure/persistence/`, and update `.agent/rules/project-skills.md`.
+- **Outputs**:
+  - Updated `prisma/schema.prisma` (`output = "./generated/client"`), `.gitignore` (`/prisma/generated`), `src/lib/prisma.ts`, and `prisma/seed.ts`.
+  - Moved `I*Repository` interfaces into `src/domain/repositories/` and concrete Prisma repositories + mappers into `src/infrastructure/persistence/{repositories,mappers}/`.
+  - Updated `src/lib/container.ts`, service imports, and `.agent/rules/project-skills.md`.
+- **Verification**: `npx prisma generate`, `npx tsc --noEmit`, `npm run lint`, and `npx prisma db seed` all passed cleanly with zero Prisma leakage outside `src/lib/prisma.ts` and `src/infrastructure/persistence/`.
