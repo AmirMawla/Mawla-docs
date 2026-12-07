@@ -1,5 +1,7 @@
 node_modules
 .next
+.agent
+.agents
 .git
 .env
 .env.local
@@ -9,3 +11,5 @@ yarn-debug.log*
 yarn-error.log*
 .DS_Store
 coverage
+.claude
+.windsurf
