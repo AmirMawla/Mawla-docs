@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ajaia_docs_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ajaia_user
+      POSTGRES_PASSWORD: ajaia_password
+      POSTGRES_DB: ajaia_docs
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ajaia_user -d ajaia_docs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ajaia_docs_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: "postgresql://ajaia_user:ajaia_password@db:5432/ajaia_docs?schema=public"
+    ports:
+      - "3000:3000"
+    command: >
+      sh -c "
+        if [ -f prisma/schema.prisma ]; then
+          (npx prisma migrate deploy || npx prisma db push) &&
+          (npx prisma db seed || true);
+        fi &&
+        npm start
+      "
+
+volumes:
+  postgres_data:
