@@ -1,6 +1,6 @@
 generator client {
   provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  output   = "./generated/client"
 }
 
 datasource db {
@@ -24,6 +24,8 @@ model User {
   comments  Comment[]
   versions  DocumentVersion[]
   presence  DocumentPresence[]
+
+  @@map("users")
 }
 
 model Document {
@@ -39,6 +41,9 @@ model Document {
   versions DocumentVersion[]
   comments Comment[]
   presence DocumentPresence[]
+
+  @@index([ownerId])
+  @@map("documents")
 }
 
 model DocumentShare {
@@ -52,6 +57,9 @@ model DocumentShare {
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([documentId, userId])
+  @@index([documentId])
+  @@index([userId])
+  @@map("document_shares")
 }
 
 model DocumentVersion {
@@ -65,6 +73,10 @@ model DocumentVersion {
 
   document  Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
   createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@index([documentId])
+  @@index([createdById])
+  @@map("document_versions")
 }
 
 model Comment {
@@ -77,6 +89,10 @@ model Comment {
 
   document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
   author   User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@index([authorId])
+  @@map("comments")
 }
 
 model DocumentPresence {
@@ -89,4 +105,7 @@ model DocumentPresence {
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([documentId, userId])
+  @@index([documentId])
+  @@index([userId])
+  @@map("document_presence")
 }
