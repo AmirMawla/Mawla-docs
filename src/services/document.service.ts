@@ -1,25 +1,39 @@
-import { NotFoundError } from "@/domain/errors/app.errors";
+import { NotFoundError, ValidationError } from "@/domain/errors/app.errors";
 import {
   assertCanDelete,
   assertCanEdit,
   assertCanView,
 } from "@/domain/policies/document.policy";
+import type { IContentSanitizer } from "@/domain/services/content-sanitizer.interface";
 import type {
   DocumentDetailDTO,
   DocumentDTO,
   DocumentListItemDTO,
+  DocumentListSourceItem,
   Role,
   VersionDTO,
+  VersionSummaryDTO,
 } from "@/domain/types";
 import type { IDocumentRepository } from "@/domain/repositories/document.repository.interface";
 import type { IVersionRepository } from "@/domain/repositories/version.repository.interface";
+import { extractExcerpt } from "@/services/utils/excerpt.util";
 
-const SIGNIFICANT_CONTENT_DELTA = 120;
+const MAX_TITLE_LENGTH = 120;
+const MAX_SUMMARY_LENGTH = 200;
+
+function toListItem(source: DocumentListSourceItem): DocumentListItemDTO {
+  const { content, ...rest } = source;
+  return {
+    ...rest,
+    excerpt: extractExcerpt(content, 120),
+  };
+}
 
 export class DocumentService {
   constructor(
     private readonly documentRepo: IDocumentRepository,
-    private readonly versionRepo: IVersionRepository
+    private readonly versionRepo: IVersionRepository,
+    private readonly sanitizer: IContentSanitizer
   ) {}
 
   private async resolveRoleOrThrow(
@@ -41,11 +55,14 @@ export class DocumentService {
     owned: DocumentListItemDTO[];
     shared: DocumentListItemDTO[];
   }> {
-    const [owned, shared] = await Promise.all([
+    const [ownedSources, sharedSources] = await Promise.all([
       this.documentRepo.findOwnedByUser(userId),
       this.documentRepo.findSharedWithUser(userId),
     ]);
-    return { owned, shared };
+    return {
+      owned: ownedSources.map(toListItem),
+      shared: sharedSources.map(toListItem),
+    };
   }
 
   async create(input: {
@@ -55,15 +72,29 @@ export class DocumentService {
     summary?: string;
   }): Promise<DocumentListItemDTO & { content: string }> {
     const title = input.title?.trim() || "Untitled Document";
-    const content = input.content ?? "<p></p>";
-    const summary = input.summary?.trim() || "Initial version";
+    if (title.length > MAX_TITLE_LENGTH) {
+      throw new ValidationError(
+        `Title must be ${MAX_TITLE_LENGTH} characters or fewer`
+      );
+    }
 
-    return this.documentRepo.createWithInitialVersion({
+    const content = this.sanitizer.sanitize(input.content ?? "<p></p>");
+    const summary = (input.summary?.trim() || "Initial version").slice(
+      0,
+      MAX_SUMMARY_LENGTH
+    );
+
+    const created = await this.documentRepo.createWithInitialVersion({
       title,
       content,
       ownerId: input.userId,
       summary,
     });
+
+    return {
+      ...toListItem(created),
+      content: created.content,
+    };
   }
 
   async getDetail(
@@ -97,29 +128,36 @@ export class DocumentService {
       throw new NotFoundError("Document not found");
     }
 
-    const nextTitle =
-      input.title !== undefined
-        ? input.title.trim() || "Untitled Document"
-        : existing.title;
+    let nextTitle = existing.title;
+    if (input.title !== undefined) {
+      const trimmedTitle = input.title.trim();
+      if (!trimmedTitle) {
+        throw new ValidationError("Title cannot be empty");
+      }
+      if (trimmedTitle.length > MAX_TITLE_LENGTH) {
+        throw new ValidationError(
+          `Title must be ${MAX_TITLE_LENGTH} characters or fewer`
+        );
+      }
+      nextTitle = trimmedTitle;
+    }
+
     const nextContent =
-      input.content !== undefined ? input.content : existing.content;
+      input.content !== undefined
+        ? this.sanitizer.sanitize(input.content)
+        : existing.content;
 
     const updatedDoc = await this.documentRepo.update(input.documentId, {
       title: nextTitle,
       content: nextContent,
     });
 
-    const contentChangedSignificantly =
-      input.content !== undefined &&
-      nextContent !== existing.content &&
-      Math.abs(nextContent.length - existing.content.length) >=
-        SIGNIFICANT_CONTENT_DELTA;
-
     let createdVersion: VersionDTO | null = null;
-    if (input.createSnapshot || contentChangedSignificantly) {
-      const summary =
-        input.summary?.trim() ||
-        (input.createSnapshot ? "Saved changes" : "Auto-saved milestone");
+    if (input.createSnapshot === true) {
+      const summary = (input.summary?.trim() || "Saved changes").slice(
+        0,
+        MAX_SUMMARY_LENGTH
+      );
 
       createdVersion = await this.versionRepo.create({
         documentId: input.documentId,
@@ -139,6 +177,30 @@ export class DocumentService {
     await this.documentRepo.delete(documentId);
   }
 
+  async listVersions(
+    documentId: string,
+    userId: string
+  ): Promise<VersionSummaryDTO[]> {
+    await this.resolveRoleOrThrow(documentId, userId);
+    return this.versionRepo.findSummariesByDocumentId(documentId, 50);
+  }
+
+  async getVersion(
+    documentId: string,
+    versionId: string,
+    userId: string
+  ): Promise<VersionDTO> {
+    await this.resolveRoleOrThrow(documentId, userId);
+    const version = await this.versionRepo.findByIdForDocument(
+      versionId,
+      documentId
+    );
+    if (!version) {
+      throw new NotFoundError("Version not found for this document");
+    }
+    return version;
+  }
+
   async restoreVersion(input: {
     documentId: string;
     versionId: string;
@@ -150,13 +212,26 @@ export class DocumentService {
     const role = await this.resolveRoleOrThrow(input.documentId, input.userId);
     assertCanEdit(role);
 
-    const version = await this.versionRepo.findByIdForDocument(
-      input.versionId,
-      input.documentId
-    );
+    const [currentDoc, version] = await Promise.all([
+      this.documentRepo.findById(input.documentId),
+      this.versionRepo.findByIdForDocument(input.versionId, input.documentId),
+    ]);
+
+    if (!currentDoc) {
+      throw new NotFoundError("Document not found");
+    }
     if (!version) {
       throw new NotFoundError("Version not found for this document");
     }
+
+    // Preserve the current state as its own version before restoring (non-destructive)
+    const preRestoreSnapshot = await this.versionRepo.create({
+      documentId: input.documentId,
+      title: currentDoc.title,
+      content: currentDoc.content,
+      createdById: input.userId,
+      summary: "Before restore",
+    });
 
     const timestampLabel = version.createdAt
       .toISOString()
@@ -174,6 +249,9 @@ export class DocumentService {
       content: version.content,
       createdById: input.userId,
       summary: `Restored from version (${timestampLabel})`,
+      createdAt: new Date(
+        Math.max(Date.now(), preRestoreSnapshot.createdAt.getTime() + 1)
+      ),
     });
 
     return { document: updatedDoc, restoredVersion };

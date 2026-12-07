@@ -1,0 +1,199 @@
+"use client";
+
+import {
+  FileDown,
+  History,
+  MessageSquare,
+  MoreHorizontal,
+  Printer,
+} from "lucide-react";
+import { toast } from "sonner";
+import type { PresenceDTO, Role, ShareDTO, UserDTO } from "@/domain/types";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { PresenceAvatars } from "@/features/collaboration";
+import {
+  downloadMarkdownFile,
+  ExportMenu,
+  triggerPdfPrintExport,
+} from "@/features/export";
+import { ShareControl } from "@/features/sharing";
+import { cn } from "@/lib/utils";
+
+interface EditorHeaderActionsProps {
+  documentId: string;
+  documentTitle: string;
+  effectiveRole: Role;
+  owner: UserDTO;
+  shares: ShareDTO[];
+  users: UserDTO[];
+  currentUserId: string | null;
+  collaborators: PresenceDTO[];
+  openCommentsCount: number;
+  isCommentsOpen: boolean;
+  onToggleComments: () => void;
+  onOpenHistory: () => void;
+  getHtml: () => string;
+  onSharesChanged: (shares: ShareDTO[]) => void;
+}
+
+/**
+ * Header action slot ordered left-to-right:
+ * Presence avatars | Comments | History | Export | Share.
+ * Below 768px, Comments, History, and Export collapse into a "..." overflow menu.
+ */
+export function EditorHeaderActions({
+  documentId,
+  documentTitle,
+  effectiveRole,
+  owner,
+  shares,
+  users,
+  currentUserId,
+  collaborators,
+  openCommentsCount,
+  isCommentsOpen,
+  onToggleComments,
+  onOpenHistory,
+  getHtml,
+  onSharesChanged,
+}: EditorHeaderActionsProps) {
+  return (
+    <div className="flex items-center gap-1 sm:gap-1.5">
+      <PresenceAvatars
+        collaborators={collaborators}
+        currentUserId={currentUserId}
+      />
+
+      <div className="hidden items-center gap-1 md:flex">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant={isCommentsOpen ? "secondary" : "ghost"}
+                size="sm"
+                aria-label={`Toggle comments (${openCommentsCount} open)`}
+                aria-pressed={isCommentsOpen}
+                onClick={onToggleComments}
+                className={cn("h-8 gap-1.5 px-2 text-xs")}
+              />
+            }
+          >
+            <MessageSquare className="size-3.5" />
+            {openCommentsCount > 0 && (
+              <Badge
+                variant="secondary"
+                className="h-4 min-w-4 px-1 text-[10px]"
+              >
+                {openCommentsCount}
+              </Badge>
+            )}
+          </TooltipTrigger>
+          <TooltipContent>Comments ({openCommentsCount} open)</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Open version history"
+                onClick={onOpenHistory}
+                className="size-8 text-muted-foreground hover:text-foreground"
+              />
+            }
+          >
+            <History className="size-4" />
+          </TooltipTrigger>
+          <TooltipContent>Version history</TooltipContent>
+        </Tooltip>
+
+        <ExportMenu title={documentTitle} getHtml={getHtml} />
+      </div>
+
+      <div className="flex md:hidden">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="More document actions"
+                className="size-10 sm:size-8"
+              />
+            }
+          >
+            <MoreHorizontal className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem
+              onClick={onToggleComments}
+              className="flex cursor-pointer items-center justify-between"
+            >
+              <span className="flex items-center gap-2">
+                <MessageSquare className="size-3.5 text-muted-foreground" />
+                Comments
+              </span>
+              {openCommentsCount > 0 && (
+                <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                  {openCommentsCount}
+                </Badge>
+              )}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={onOpenHistory}
+              className="cursor-pointer gap-2"
+            >
+              <History className="size-3.5 text-muted-foreground" />
+              Version history
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => {
+                const filename = downloadMarkdownFile(getHtml(), documentTitle);
+                toast.success(`Downloaded ${filename}`);
+              }}
+              className="cursor-pointer gap-2"
+            >
+              <FileDown className="size-3.5 text-muted-foreground" />
+              Download as Markdown (.md)
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => triggerPdfPrintExport(documentTitle)}
+              className="cursor-pointer gap-2"
+            >
+              <Printer className="size-3.5 text-muted-foreground" />
+              Download as PDF
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <ShareControl
+        documentId={documentId}
+        documentTitle={documentTitle}
+        effectiveRole={effectiveRole}
+        owner={owner}
+        initialShares={shares}
+        users={users}
+        onSharesChanged={onSharesChanged}
+      />
+    </div>
+  );
+}

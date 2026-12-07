@@ -18,6 +18,9 @@ services:
       retries: 10
       start_period: 5s
 
+  # To create a separate test database for `npm run test:integration`, run:
+  #   docker compose exec db createdb -U ajaia_user ajaia_docs_test
+  # and set DATABASE_URL_TEST in your shell or .env.
   app:
     build:
       context: .
@@ -34,12 +37,16 @@ services:
       - "3000:3000"
     command: >
       sh -c "
-        if [ -f prisma/schema.prisma ]; then
-          (npx prisma migrate deploy || npx prisma db push) &&
-          (npx prisma db seed || true);
-        fi &&
-        npm start
+        npx prisma db push &&
+        npx prisma db seed &&
+        node server.js
       "
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
 
 volumes:
   postgres_data:

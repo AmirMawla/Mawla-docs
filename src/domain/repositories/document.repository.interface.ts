@@ -1,13 +1,13 @@
 import type {
   DocumentDetailDTO,
   DocumentDTO,
-  DocumentListItemDTO,
+  DocumentListSourceItem,
   Role,
 } from "@/domain/types";
 
 export interface IDocumentRepository {
-  findOwnedByUser(userId: string): Promise<DocumentListItemDTO[]>;
-  findSharedWithUser(userId: string): Promise<DocumentListItemDTO[]>;
+  findOwnedByUser(userId: string): Promise<DocumentListSourceItem[]>;
+  findSharedWithUser(userId: string): Promise<DocumentListSourceItem[]>;
   findById(id: string): Promise<DocumentDTO | null>;
   findDetailById(id: string): Promise<DocumentDetailDTO | null>;
   getUserRole(
@@ -19,7 +19,7 @@ export interface IDocumentRepository {
     content: string;
     ownerId: string;
     summary: string;
-  }): Promise<DocumentListItemDTO & { content: string }>;
+  }): Promise<DocumentListSourceItem>;
   update(
     id: string,
     data: { title?: string; content?: string }

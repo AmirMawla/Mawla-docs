@@ -1,17 +1,10 @@
 import { marked } from "marked";
+import type { IContentSanitizer } from "@/domain/services/content-sanitizer.interface";
 import {
   formatFilenameAsTitle,
   type IFileParser,
   type ParsedDocumentFile,
 } from "@/services/parsers/file-parser.interface";
-
-function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, "")
-    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/javascript:/gi, "");
-}
 
 function extractMarkdownH1(markdown: string): string | null {
   const match = markdown.match(/^\s*#\s+(.+)$/m);
@@ -21,6 +14,8 @@ function extractMarkdownH1(markdown: string): string | null {
 }
 
 export class MarkdownFileParser implements IFileParser {
+  constructor(private readonly sanitizer: IContentSanitizer) {}
+
   supports(filename: string): boolean {
     return filename.toLowerCase().endsWith(".md");
   }
@@ -31,7 +26,7 @@ export class MarkdownFileParser implements IFileParser {
       gfm: true,
       breaks: true,
     });
-    const content = sanitizeHtml(rendered).trim() || "<p></p>";
+    const content = this.sanitizer.sanitize(rendered);
     return { title, content, extension: ".md" };
   }
 }

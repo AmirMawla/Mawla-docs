@@ -1,2 +1,2 @@
-// Sharing feature slice (RBAC share modal, role management)
-export {};
+export { ShareControl } from "@/features/sharing/components/share-dialog";
+export { useDocumentShares } from "@/features/sharing/hooks/use-document-shares";

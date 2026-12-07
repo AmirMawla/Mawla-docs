@@ -1,10 +1,19 @@
 import type { CommentDTO } from "@/domain/types";
-import { prisma } from "@/lib/prisma";
 import type { ICommentRepository } from "@/domain/repositories/comment.repository.interface";
 import { mapCommentToDTO } from "@/infrastructure/persistence/mappers/comment.mapper";
 import { PRISMA_USER_SELECT } from "@/infrastructure/persistence/mappers/user.mapper";
+import { prisma } from "@/lib/prisma";
 
 export class PrismaCommentRepository implements ICommentRepository {
+  async findByDocumentId(documentId: string): Promise<CommentDTO[]> {
+    const comments = await prisma.comment.findMany({
+      where: { documentId },
+      orderBy: { createdAt: "asc" },
+      include: { author: { select: PRISMA_USER_SELECT } },
+    });
+    return comments.map(mapCommentToDTO);
+  }
+
   async create(input: {
     documentId: string;
     authorId: string;

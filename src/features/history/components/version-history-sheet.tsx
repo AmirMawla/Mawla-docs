@@ -1,0 +1,303 @@
+"use client";
+
+import { useState } from "react";
+import { AlertCircle, History, Loader2, RotateCcw } from "lucide-react";
+import { canEdit } from "@/domain/policies/document.policy";
+import type { DocumentDTO, Role } from "@/domain/types";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { VersionPreview } from "@/features/history/components/version-preview";
+import { useVersionHistory } from "@/features/history/hooks/use-version-history";
+import { describeVersion } from "@/features/history/utils/version-helpers";
+import {
+  formatExactDate,
+  formatRelativeTime,
+  getInitials,
+} from "@/lib/format/date";
+import { cn } from "@/lib/utils";
+
+interface VersionHistorySheetProps {
+  documentId: string;
+  effectiveRole: Role;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onFlushPending: () => Promise<boolean>;
+  onRestored: (document: DocumentDTO) => void;
+}
+
+export function VersionHistorySheet({
+  documentId,
+  effectiveRole,
+  open,
+  onOpenChange,
+  onFlushPending,
+  onRestored,
+}: VersionHistorySheetProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const editable = canEdit(effectiveRole);
+
+  const {
+    versions,
+    selectedId,
+    selectedSummary,
+    selectedVersion,
+    isLoadingList,
+    isLoadingPreview,
+    isRestoring,
+    listError,
+    previewError,
+    announcement,
+    selectVersion,
+    refreshList,
+    restoreSelected,
+  } = useVersionHistory({ documentId, open });
+
+  const isCurrentSelected =
+    versions.length > 0 && selectedId === versions[0].id;
+
+  return (
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side="right"
+          className="w-full gap-0 p-0 sm:max-w-3xl"
+        >
+          <SheetHeader className="border-b border-border/80 px-5 py-4">
+            <SheetTitle className="flex items-center gap-2">
+              <History className="size-4 text-primary" />
+              Version history
+            </SheetTitle>
+            <SheetDescription>
+              Inspect previous snapshots and restore an earlier version safely.
+            </SheetDescription>
+          </SheetHeader>
+
+          <span aria-live="polite" className="sr-only">
+            {announcement}
+          </span>
+
+          {listError ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+              <AlertCircle className="size-6 text-destructive" />
+              <p className="text-sm text-muted-foreground">{listError}</p>
+              <Button variant="outline" size="sm" onClick={() => void refreshList()}>
+                Retry
+              </Button>
+            </div>
+          ) : (
+            <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[260px_1fr]">
+              <ScrollArea className="max-h-60 border-b border-border/70 md:max-h-none md:border-r md:border-b-0">
+                <div className="space-y-1 p-3" role="listbox" aria-label="Document versions">
+                  {isLoadingList ? (
+                    Array.from({ length: 4 }, (_, i) => (
+                      <div
+                        key={i}
+                        className="space-y-2 rounded-lg border border-border/60 p-3"
+                      >
+                        <div className="h-3.5 w-24 animate-pulse rounded bg-muted" />
+                        <div className="h-3 w-32 animate-pulse rounded bg-muted/70" />
+                      </div>
+                    ))
+                  ) : versions.length === 0 ? (
+                    <p className="px-2 py-8 text-center text-xs text-muted-foreground">
+                      No versions recorded yet.
+                    </p>
+                  ) : (
+                    versions.map((ver, idx) => {
+                      const isSelected = ver.id === selectedId;
+                      const isCurrent = idx === 0;
+                      const desc = describeVersion(ver.summary);
+
+                      return (
+                        <button
+                          key={ver.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onClick={() => selectVersion(ver.id)}
+                          className={cn(
+                            "w-full rounded-lg border p-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ring",
+                            isSelected
+                              ? "border-primary/50 bg-accent"
+                              : "border-transparent hover:bg-muted/60"
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <span className="text-xs font-medium text-foreground" />
+                                }
+                              >
+                                {formatRelativeTime(ver.createdAt)}
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {formatExactDate(ver.createdAt)}
+                              </TooltipContent>
+                            </Tooltip>
+                            {isCurrent && (
+                              <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                                Current
+                              </Badge>
+                            )}
+                          </div>
+
+                          <Badge
+                            variant="outline"
+                            className={cn("mt-1.5 h-5 max-w-full truncate text-[10px]", desc.className)}
+                          >
+                            {desc.label}
+                          </Badge>
+
+                          <div className="mt-2 flex items-center gap-1.5">
+                            <Avatar size="sm" className="size-4">
+                              <AvatarFallback
+                                style={{ backgroundColor: ver.createdBy.avatarColor }}
+                                className="text-[8px] font-semibold text-white"
+                              >
+                                {getInitials(ver.createdBy.name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="truncate text-[11px] text-muted-foreground">
+                              {ver.createdBy.name}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </ScrollArea>
+
+              <div className="flex min-h-0 flex-col bg-muted/25">
+                <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-background/80 px-4 py-2.5">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {selectedSummary
+                      ? `Preview · ${formatExactDate(selectedSummary.createdAt)}`
+                      : "Select a version"}
+                  </span>
+
+                  {editable ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={
+                        !selectedVersion || isCurrentSelected || isRestoring
+                      }
+                      onClick={() => setConfirmOpen(true)}
+                      className="h-7 gap-1.5 px-2.5 text-xs"
+                    >
+                      {isRestoring ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <RotateCcw className="size-3.5" />
+                      )}
+                      Restore this version
+                    </Button>
+                  ) : (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <span className="cursor-not-allowed rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground opacity-70" />
+                        }
+                      >
+                        Read-only
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Viewers cannot restore previous versions
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
+                </div>
+
+                <ScrollArea className="flex-1 p-4">
+                  {isLoadingPreview ? (
+                    <div className="space-y-3 rounded-xl border border-border bg-card p-5">
+                      <div className="h-6 w-1/2 animate-pulse rounded bg-muted" />
+                      <div className="h-4 w-full animate-pulse rounded bg-muted/70" />
+                      <div className="h-4 w-4/5 animate-pulse rounded bg-muted/70" />
+                    </div>
+                  ) : previewError ? (
+                    <div className="flex flex-col items-center gap-2 py-10 text-center">
+                      <p className="text-sm text-muted-foreground">
+                        {previewError}
+                      </p>
+                      {selectedId && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => selectVersion(selectedId)}
+                        >
+                          Retry
+                        </Button>
+                      )}
+                    </div>
+                  ) : selectedVersion ? (
+                    <VersionPreview
+                      title={selectedVersion.title}
+                      content={selectedVersion.content}
+                    />
+                  ) : null}
+                </ScrollArea>
+              </div>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restore this version?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Restore to the version from{" "}
+              {selectedSummary ? formatExactDate(selectedSummary.createdAt) : ""}{" "}
+              by {selectedSummary?.createdBy.name}? Your current content is saved
+              as a new version first, so nothing is lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isRestoring}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isRestoring}
+              onClick={async (e) => {
+                e.preventDefault();
+                const ok = await restoreSelected(onFlushPending, onRestored);
+                if (ok) {
+                  setConfirmOpen(false);
+                  onOpenChange(false);
+                }
+              }}
+            >
+              {isRestoring ? "Restoring..." : "Restore version"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

@@ -1,7 +1,7 @@
 import type {
   DocumentDetailDTO,
   DocumentDTO,
-  DocumentListItemDTO,
+  DocumentListSourceItem,
   Role,
 } from "@/domain/types";
 import {
@@ -34,6 +34,7 @@ export interface RawPrismaDocument {
 export interface RawPrismaDocumentListItem {
   id: string;
   title: string;
+  content: string;
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -66,10 +67,11 @@ export function mapDocumentToDTO(raw: RawPrismaDocument): DocumentDTO {
 export function mapDocumentListItemToDTO(
   raw: RawPrismaDocumentListItem,
   role: Role
-): DocumentListItemDTO {
+): DocumentListSourceItem {
   return {
     id: raw.id,
     title: raw.title,
+    content: raw.content,
     ownerId: raw.ownerId,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,

@@ -21,6 +21,7 @@ export interface DocumentDTO {
 export interface DocumentListItemDTO {
   id: string;
   title: string;
+  excerpt: string;
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -29,6 +30,11 @@ export interface DocumentListItemDTO {
   commentCount: number;
   versionCount: number;
   role: Role;
+}
+
+export interface DocumentListSourceItem
+  extends Omit<DocumentListItemDTO, "excerpt"> {
+  content: string;
 }
 
 export interface ShareDTO {
@@ -51,6 +57,8 @@ export interface VersionDTO {
   createdBy: UserDTO;
 }
 
+export type VersionSummaryDTO = Omit<VersionDTO, "content">;
+
 export interface CommentDTO {
   id: string;
   documentId: string;
@@ -63,6 +71,11 @@ export interface CommentDTO {
 
 export interface PresenceDTO extends UserDTO {
   lastSeenAt: Date;
+}
+
+export interface PresenceHeartbeatDTO {
+  collaborators: PresenceDTO[];
+  effectiveRole: Role;
 }
 
 export interface DocumentDetailDTO extends DocumentDTO {

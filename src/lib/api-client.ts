@@ -3,12 +3,13 @@ import type {
   DocumentDetailDTO,
   DocumentDTO,
   DocumentListItemDTO,
-  PresenceDTO,
+  PresenceHeartbeatDTO,
   Role,
   ShareDTO,
   ShareRole,
   UserDTO,
   VersionDTO,
+  VersionSummaryDTO,
 } from "@/domain/types";
 
 export class ApiClientError extends Error {
@@ -142,6 +143,18 @@ export const sharesApi = {
 };
 
 export const versionsApi = {
+  list: (documentId: string, signal?: AbortSignal) =>
+    requestJson<{ versions: VersionSummaryDTO[] }>(
+      `/api/documents/${documentId}/versions`,
+      { signal }
+    ),
+
+  getById: (documentId: string, versionId: string, signal?: AbortSignal) =>
+    requestJson<{ version: VersionDTO }>(
+      `/api/documents/${documentId}/versions/${versionId}`,
+      { signal }
+    ),
+
   restore: (documentId: string, versionId: string) =>
     requestJson<{ document: DocumentDTO; restoredVersion: VersionDTO }>(
       `/api/documents/${documentId}/versions/${versionId}/restore`,
@@ -152,6 +165,12 @@ export const versionsApi = {
 };
 
 export const commentsApi = {
+  list: (documentId: string, signal?: AbortSignal) =>
+    requestJson<{ comments: CommentDTO[] }>(
+      `/api/documents/${documentId}/comments`,
+      { signal }
+    ),
+
   create: (documentId: string, body: string) =>
     requestJson<{ comment: CommentDTO }>(
       `/api/documents/${documentId}/comments`,
@@ -176,11 +195,12 @@ export const commentsApi = {
 };
 
 export const presenceApi = {
-  heartbeat: (documentId: string) =>
-    requestJson<{ collaborators: PresenceDTO[] }>(
+  heartbeat: (documentId: string, signal?: AbortSignal) =>
+    requestJson<PresenceHeartbeatDTO>(
       `/api/documents/${documentId}/presence`,
       {
         method: "POST",
+        signal,
       }
     ),
 };

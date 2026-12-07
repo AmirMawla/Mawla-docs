@@ -1,0 +1,123 @@
+.ajaia-editor {
+  color: var(--foreground);
+  font-size: 1.03125rem;
+  line-height: 1.7;
+  outline: none;
+  word-wrap: break-word;
+}
+
+.ajaia-editor:focus {
+  outline: none;
+}
+
+.ajaia-editor > * + * {
+  margin-top: 0.75em;
+}
+
+.ajaia-editor h1 {
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.ajaia-editor h1:first-child {
+  margin-top: 0;
+}
+
+.ajaia-editor h2 {
+  font-size: 1.4rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  margin-top: 1.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.ajaia-editor h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  margin-top: 1.15rem;
+  margin-bottom: 0.35rem;
+}
+
+.ajaia-editor p {
+  margin-top: 0.65em;
+  margin-bottom: 0.65em;
+}
+
+.ajaia-editor strong {
+  font-weight: 650;
+}
+
+.ajaia-editor em {
+  font-style: italic;
+}
+
+.ajaia-editor u {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ajaia-editor ul,
+.ajaia-editor ol {
+  padding-left: 1.5rem;
+  margin-top: 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.ajaia-editor ul {
+  list-style-type: disc;
+}
+
+.ajaia-editor ol {
+  list-style-type: decimal;
+}
+
+.ajaia-editor li {
+  margin-top: 0.3rem;
+  margin-bottom: 0.3rem;
+}
+
+.ajaia-editor li > p {
+  margin: 0;
+}
+
+.ajaia-editor blockquote {
+  border-left: 3px solid var(--primary);
+  padding-left: 1rem;
+  margin: 1rem 0;
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.ajaia-editor hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.75rem 0;
+}
+
+.ajaia-editor code {
+  border-radius: 0.35rem;
+  background-color: var(--muted);
+  padding: 0.15rem 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+}
+
+.ajaia-editor ::selection {
+  background-color: color-mix(in oklch, var(--primary) 22%, transparent);
+}
+
+.ajaia-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted-foreground);
+  opacity: 0.65;
+  pointer-events: none;
+}

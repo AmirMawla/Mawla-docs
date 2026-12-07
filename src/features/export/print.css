@@ -1,0 +1,73 @@
+@page {
+  margin: 18mm 16mm;
+}
+
+@media print {
+  html,
+  body,
+  .dark,
+  .dark body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .no-print,
+  header,
+  footer,
+  aside,
+  [role="toolbar"],
+  [data-sonner-toaster],
+  [data-slot="sheet-content"],
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"] {
+    display: none !important;
+  }
+
+  .print-main-area {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .print-document-container {
+    max-width: none !important;
+    width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .print-document-title {
+    display: block !important;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 1.25rem;
+    color: #111827 !important;
+    border-bottom: 1px solid #e5e7eb;
+    padding-bottom: 0.75rem;
+  }
+
+  .ajaia-editor {
+    color: #111827 !important;
+    min-height: 0 !important;
+  }
+
+  .ajaia-editor h1,
+  .ajaia-editor h2,
+  .ajaia-editor h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+    color: #111827 !important;
+  }
+
+  .ajaia-editor li,
+  .ajaia-editor blockquote {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

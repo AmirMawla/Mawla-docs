@@ -1,7 +1,7 @@
 import type {
   DocumentDetailDTO,
   DocumentDTO,
-  DocumentListItemDTO,
+  DocumentListSourceItem,
   Role,
 } from "@/domain/types";
 import { prisma } from "@/lib/prisma";
@@ -15,13 +15,14 @@ import { toDomainShareRole } from "@/infrastructure/persistence/mappers/share.ma
 import { PRISMA_USER_SELECT } from "@/infrastructure/persistence/mappers/user.mapper";
 
 export class PrismaDocumentRepository implements IDocumentRepository {
-  async findOwnedByUser(userId: string): Promise<DocumentListItemDTO[]> {
+  async findOwnedByUser(userId: string): Promise<DocumentListSourceItem[]> {
     const docs = await prisma.document.findMany({
       where: { ownerId: userId },
       orderBy: { updatedAt: "desc" },
       select: {
         id: true,
         title: true,
+        content: true,
         ownerId: true,
         createdAt: true,
         updatedAt: true,
@@ -33,7 +34,7 @@ export class PrismaDocumentRepository implements IDocumentRepository {
     return docs.map((doc) => mapDocumentListItemToDTO(doc, "OWNER"));
   }
 
-  async findSharedWithUser(userId: string): Promise<DocumentListItemDTO[]> {
+  async findSharedWithUser(userId: string): Promise<DocumentListSourceItem[]> {
     const shares = await prisma.documentShare.findMany({
       where: { userId },
       orderBy: { document: { updatedAt: "desc" } },
@@ -43,6 +44,7 @@ export class PrismaDocumentRepository implements IDocumentRepository {
           select: {
             id: true,
             title: true,
+            content: true,
             ownerId: true,
             createdAt: true,
             updatedAt: true,
@@ -123,7 +125,7 @@ export class PrismaDocumentRepository implements IDocumentRepository {
     content: string;
     ownerId: string;
     summary: string;
-  }): Promise<DocumentListItemDTO & { content: string }> {
+  }): Promise<DocumentListSourceItem> {
     return prisma.$transaction(async (tx) => {
       const created = await tx.document.create({
         data: {
@@ -149,7 +151,6 @@ export class PrismaDocumentRepository implements IDocumentRepository {
 
       return {
         ...mapDocumentListItemToDTO(created, "OWNER"),
-        content: created.content,
         versionCount: 1,
       };
     });

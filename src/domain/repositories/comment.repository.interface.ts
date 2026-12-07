@@ -1,6 +1,7 @@
 import type { CommentDTO } from "@/domain/types";
 
 export interface ICommentRepository {
+  findByDocumentId(documentId: string): Promise<CommentDTO[]>;
   create(input: {
     documentId: string;
     authorId: string;

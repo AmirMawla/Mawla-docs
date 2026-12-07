@@ -3,7 +3,11 @@ import {
   assertCanComment,
   assertCanView,
 } from "@/domain/policies/document.policy";
-import type { CommentDTO, PresenceDTO } from "@/domain/types";
+import type {
+  CommentDTO,
+  PresenceHeartbeatDTO,
+  Role,
+} from "@/domain/types";
 import type { ICommentRepository } from "@/domain/repositories/comment.repository.interface";
 import type { IDocumentRepository } from "@/domain/repositories/document.repository.interface";
 import type { IPresenceRepository } from "@/domain/repositories/presence.repository.interface";
@@ -20,7 +24,7 @@ export class CollaborationService {
   private async assertMember(
     documentId: string,
     userId: string
-  ): Promise<void> {
+  ): Promise<Role> {
     const { exists, role } = await this.documentRepo.getUserRole(
       documentId,
       userId
@@ -29,6 +33,12 @@ export class CollaborationService {
       throw new NotFoundError("Document not found");
     }
     assertCanView(role);
+    return role;
+  }
+
+  async listComments(documentId: string, userId: string): Promise<CommentDTO[]> {
+    await this.assertMember(documentId, userId);
+    return this.commentRepo.findByDocumentId(documentId);
   }
 
   async addComment(input: {
@@ -48,6 +58,9 @@ export class CollaborationService {
     const text = input.body.trim();
     if (!text) {
       throw new ValidationError("Comment body is required");
+    }
+    if (text.length > 2000) {
+      throw new ValidationError("Comment must be 2000 characters or fewer");
     }
 
     return this.commentRepo.create({
@@ -84,13 +97,18 @@ export class CollaborationService {
   async heartbeatPresence(
     documentId: string,
     userId: string
-  ): Promise<PresenceDTO[]> {
-    await this.assertMember(documentId, userId);
+  ): Promise<PresenceHeartbeatDTO> {
+    const effectiveRole = await this.assertMember(documentId, userId);
 
     const now = new Date();
     const since = new Date(now.getTime() - PRESENCE_WINDOW_MS);
 
     await this.presenceRepo.upsertHeartbeat(documentId, userId, now);
-    return this.presenceRepo.findActiveCollaborators(documentId, since);
+    const collaborators = await this.presenceRepo.findActiveCollaborators(
+      documentId,
+      since
+    );
+
+    return { collaborators, effectiveRole };
   }
 }

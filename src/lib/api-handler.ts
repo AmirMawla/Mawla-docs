@@ -24,7 +24,6 @@ export function withErrorHandler<TParams = Record<string, string>>(
         );
       }
 
-      console.error("Unexpected API error:", error);
       return NextResponse.json(
         { error: "Internal server error" },
         { status: 500 }

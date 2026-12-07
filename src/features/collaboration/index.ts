@@ -1,2 +1,2 @@
-// Collaboration feature slice (comments, version history, live presence)
-export {};
+export { PresenceAvatars } from "@/features/collaboration/components/presence-avatars";
+export { useDocumentPresence } from "@/features/collaboration/hooks/use-document-presence";

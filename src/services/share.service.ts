@@ -38,6 +38,9 @@ export class ShareService {
     if (!normalizedEmail) {
       throw new ValidationError("email is required");
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      throw new ValidationError("Please provide a valid email address");
+    }
 
     const targetUser = await this.userRepo.findByEmail(normalizedEmail);
     if (!targetUser) {

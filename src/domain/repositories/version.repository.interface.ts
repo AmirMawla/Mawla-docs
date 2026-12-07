@@ -1,6 +1,10 @@
-import type { VersionDTO } from "@/domain/types";
+import type { VersionDTO, VersionSummaryDTO } from "@/domain/types";
 
 export interface IVersionRepository {
+  findSummariesByDocumentId(
+    documentId: string,
+    limit?: number
+  ): Promise<VersionSummaryDTO[]>;
   findByIdForDocument(
     versionId: string,
     documentId: string
@@ -11,5 +15,6 @@ export interface IVersionRepository {
     content: string;
     createdById: string;
     summary: string;
+    createdAt?: Date;
   }): Promise<VersionDTO>;
 }
