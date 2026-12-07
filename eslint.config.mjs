@@ -19,6 +19,7 @@ const eslintConfig = [
       "build/**",
       "coverage/**",
       "prisma/generated/**",
+      "submission/**",
       "next-env.d.ts",
     ],
   },

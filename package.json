@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run tests/api/sharing-flow.integration.test.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "package:submission": "node scripts/package-submission.mjs"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"
