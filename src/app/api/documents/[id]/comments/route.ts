@@ -1,41 +1,28 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { ValidationError } from "@/domain/errors/app.errors";
+import { withErrorHandler } from "@/lib/api-handler";
 import { getCurrentUser } from "@/lib/auth";
-import { HttpError, handleApiError } from "@/lib/errors";
-import { requireAccess } from "@/lib/permissions";
-import { prisma } from "@/lib/prisma";
+import { collaborationService } from "@/lib/container";
 
-type RouteContext = { params: Promise<{ id: string }> };
-
-export async function POST(request: NextRequest, context: RouteContext) {
-  try {
+export const POST = withErrorHandler<{ id: string }>(
+  async (request, context) => {
     const { id } = await context.params;
     const user = await getCurrentUser(request);
-    await requireAccess(id, user.id);
 
     const payload = (await request.json().catch(() => null)) as {
       body?: unknown;
     } | null;
 
-    const text = typeof payload?.body === "string" ? payload.body.trim() : "";
-    if (!text) {
-      throw new HttpError(400, "Comment body is required");
+    if (typeof payload?.body !== "string" || !payload.body.trim()) {
+      throw new ValidationError("Comment body is required");
     }
 
-    const comment = await prisma.comment.create({
-      data: {
-        documentId: id,
-        authorId: user.id,
-        body: text,
-      },
-      include: {
-        author: {
-          select: { id: true, name: true, email: true, avatarColor: true },
-        },
-      },
+    const comment = await collaborationService.addComment({
+      documentId: id,
+      userId: user.id,
+      body: payload.body,
     });
 
     return NextResponse.json({ comment }, { status: 201 });
-  } catch (error) {
-    return handleApiError(error);
   }
-}
+);

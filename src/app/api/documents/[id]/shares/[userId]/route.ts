@@ -1,40 +1,19 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { withErrorHandler } from "@/lib/api-handler";
 import { getCurrentUser } from "@/lib/auth";
-import { HttpError, handleApiError } from "@/lib/errors";
-import { requireOwnerAccess } from "@/lib/permissions";
-import { prisma } from "@/lib/prisma";
+import { shareService } from "@/lib/container";
 
-type RouteContext = { params: Promise<{ id: string; userId: string }> };
-
-export async function DELETE(request: NextRequest, context: RouteContext) {
-  try {
+export const DELETE = withErrorHandler<{ id: string; userId: string }>(
+  async (request, context) => {
     const { id, userId } = await context.params;
     const user = await getCurrentUser(request);
-    await requireOwnerAccess(id, user.id);
 
-    const deleted = await prisma.documentShare.deleteMany({
-      where: {
-        documentId: id,
-        userId,
-      },
-    });
-
-    if (deleted.count === 0) {
-      throw new HttpError(404, "Share entry not found");
-    }
-
-    const shares = await prisma.documentShare.findMany({
-      where: { documentId: id },
-      orderBy: { createdAt: "asc" },
-      include: {
-        user: {
-          select: { id: true, name: true, email: true, avatarColor: true },
-        },
-      },
+    const shares = await shareService.revokeShare({
+      documentId: id,
+      ownerId: user.id,
+      targetUserId: userId,
     });
 
     return NextResponse.json({ shares });
-  } catch (error) {
-    return handleApiError(error);
   }
-}
+);
