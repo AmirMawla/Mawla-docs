@@ -6,17 +6,41 @@ import { authConfig } from "@/auth.config";
 import { authService, emailQueuePublisher } from "@/lib/container";
 import { prisma } from "@/lib/prisma";
 
-const googleClientId = process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() ?? "";
-const googleClientSecret =
-  process.env.GOOGLE_OAUTH_CLIENT_SECRIT?.trim() ??
-  process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() ??
+const googleClientId =
+  process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() ||
+  process.env.GOOGLE_CLIENT_ID?.trim() ||
+  process.env.AUTH_GOOGLE_ID?.trim() ||
   "";
+const googleClientSecret =
+  process.env.GOOGLE_OAUTH_CLIENT_SECRIT?.trim() ||
+  process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() ||
+  process.env.GOOGLE_CLIENT_SECRET?.trim() ||
+  process.env.AUTH_GOOGLE_SECRET?.trim() ||
+  "";
+
+const baseAdapter = PrismaAdapter(
+  prisma as unknown as Parameters<typeof PrismaAdapter>[0]
+);
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
-  adapter: PrismaAdapter(
-    prisma as unknown as Parameters<typeof PrismaAdapter>[0]
-  ),
+  adapter: {
+    ...baseAdapter,
+    async createUser(data) {
+      if (!baseAdapter.createUser) {
+        throw new Error("PrismaAdapter.createUser is unavailable");
+      }
+      const fallbackName =
+        typeof data.email === "string" && data.email.includes("@")
+          ? data.email.split("@")[0]
+          : "User";
+      return baseAdapter.createUser({
+        ...data,
+        name: data.name?.trim() || fallbackName,
+        image: data.image || "/avatars/default-user.svg",
+      });
+    },
+  },
   providers: [
     Google({
       clientId: googleClientId,
@@ -51,19 +75,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   events: {
-    async createUser({ user }) {
+    createUser({ user }) {
       if (user.email) {
-        try {
-          await emailQueuePublisher.publishWelcomeEmail({
+        void emailQueuePublisher
+          .publishWelcomeEmail({
             to: user.email,
             name: user.name ?? "there",
+          })
+          .catch((err) => {
+            console.error(
+              "[Auth.js] Failed to queue welcome email for new OAuth user:",
+              err
+            );
           });
-        } catch (err) {
-          console.error(
-            "[Auth.js] Failed to queue welcome email for new OAuth user:",
-            err
-          );
-        }
       }
     },
   },
