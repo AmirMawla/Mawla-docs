@@ -1,58 +1,65 @@
 # Ajaia Docs
 
-A lightweight collaborative rich-text document editor built with **Next.js 15 (App Router)**, **TypeScript (strict)**, **Tailwind CSS v4**, **shadcn/ui**, **Tiptap v3**, and **PostgreSQL (Prisma 7)**. Designed around strict Clean Layered Architecture with Role-Based Access Control (`OWNER`, `EDITOR`, `VIEWER`), point-in-time version snapshots, document comments, live collaborator presence, and `.md`/`.txt` import & export.
+A collaborative rich-text document editor built with **Next.js 15 (App Router)**, **React 19**, **TypeScript (strict)**, **Tailwind CSS v4**, **shadcn/ui**, **Tiptap v3**, **Yjs CRDT WebSockets**, **PostgreSQL 16 (Prisma 7)**, **Auth.js v5**, and **ImageKit**. Engineered around strict Clean Layered Architecture with Role-Based Access Control (`OWNER`, `EDITOR`, `VIEWER`), live multi-user co-editing with avatar cursor carets, automatic US Letter multi-page layout, interactive image controls, version history snapshots, comments, and Markdown/PDF import & export.
 
 ---
 
-## Seeded Demo Accounts & 60-Second Walkthrough
+## Live Access & Authentication
 
-All workspace data is seeded idempotently by `prisma/seed.ts`. There is no password gate—use the **Demo Account Switcher** in the top-right navigation bar (or open **Demo guide**) to impersonate any team member via the `ajaia_user_id` cookie (defaults to `amir@ajaia.ai` if unset).
+- **Production / Vercel URL:** `https://ajaia-docs-xi-two.vercel.app` *(Serverless deployment uses HTTP presence fallback; run `docker compose up --build` or `npm run dev` locally for persistent WebSocket co-editing and live avatar carets.)*
+- **Real Authentication (`Auth.js v5`):** Sign up with email & password, sign in with **Google OAuth**, request SHA-256 single-use password reset tokens (`Forgot password`), or sign in with the seeded workspace test accounts (`AjaiaDocs123!`) created by `prisma/seed.ts`:
 
-| User | Email | Role & Pre-Seeded Document Access |
-| :--- | :--- | :--- |
-| **Amir Abdelmawla** | `amir@ajaia.ai` | **OWNER** of all 3 seeded documents: *Q4 AI Product Roadmap*, *Engineering Architecture & Tradeoffs*, and *Private Scratchpad & Sprint Notes*. |
-| **Sara Hassan** | `sara@ajaia.ai` | **EDITOR** on *Q4 AI Product Roadmap* (has 2 seeded versions and 2 comments: 1 open, 1 resolved). No access to Amir's other 2 documents. |
-| **Omar Khaled** | `omar@ajaia.ai` | **VIEWER** (read-only) on *Q4 AI Product Roadmap*; **EDITOR** on *Engineering Architecture & Tradeoffs* (1 initial version); no access to *Private Scratchpad & Sprint Notes*. |
-
-### 60-Second Review Walkthrough
-
-1. **Dashboard & Import (as Amir — `OWNER`)**: Open `/`. Browse **Owned by me** and **Shared with me**, create or rename a document, or click **Import** to upload a `.md` or `.txt` file (files over 2 MB or unsupported formats like `.pdf` are rejected with a validation error).
-2. **Rich Text & Snapshots**: Open **Q4 AI Product Roadmap**. Format text (`H1`–`H3`, bold, italic, underline, lists, blockquote), watch debounced autosave (`1.5s`), and click **Save version** to create a named snapshot.
-3. **Sharing & RBAC**: Click **Share** to invite a teammate by email, change a collaborator's role (`EDITOR` ↔ `VIEWER`), or revoke access.
-4. **Role Isolation (switch to Omar — `omar@ajaia.ai`)**: Use the top-right **Demo Account Switcher** to switch to Omar. Re-open *Q4 AI Product Roadmap* and verify the read-only **Viewer** banner (toolbar disabled, Restore hidden, comments allowed), and confirm *Private Scratchpad & Sprint Notes* is hidden (`403 Forbidden` if accessed directly).
-5. **Live Presence, History, Comments & Export**: Open the same document in two browser windows (or profiles) to observe live collaborator avatars via 3-second polling and immediate role updates, inspect & restore a version snapshot, add/resolve comments, and export via **Export -> Download as Markdown (.md)** or **Download as PDF**.
+| User | Email | Seeded Password | Pre-Seeded Role & Workspace Access |
+| :--- | :--- | :--- | :--- |
+| **Amir Abdelmawla** | `amir@ajaia.ai` | `AjaiaDocs123!` | **OWNER** of *Q4 AI Product Roadmap*, *Engineering Architecture & Tradeoffs*, and *Private Scratchpad & Sprint Notes*. |
+| **Sara Hassan** | `sara@ajaia.ai` | `AjaiaDocs123!` | **EDITOR** on *Q4 AI Product Roadmap* (has 2 seeded versions and 2 comments). |
+| **Omar Khaled** | `omar@ajaia.ai` | `AjaiaDocs123!` | **VIEWER** on *Q4 AI Product Roadmap*; **EDITOR** on *Engineering Architecture & Tradeoffs*. |
 
 ---
 
-## Core & Stretch Features
+## Real-Time Collaboration & WebSockets
 
-| Requirement | Implementation in `ajaia-docs` |
+Unlike polling-only prototypes, `ajaia-docs` includes a unified **HTTP + Authenticated WebSocket server** ([`server.ts`](server.ts) + [`ws-collab-server.ts`](src/infrastructure/collab/ws-collab-server.ts)):
+
+- **Same-Port HTTP + WS Upgrade Server:** Serves Next.js App Router HTTP requests and upgrades `/ws/docs/:documentId` WebSocket connections on port `3000` (`ws` `{ noServer: true }`), compiled via `esbuild` into `dist-server/server.mjs` and `.next/standalone/server.mjs` for Docker standalone production.
+- **Session Auth & Server-Enforced RBAC on Socket:** [`authenticateWsCookie`](src/infrastructure/collab/ws-auth.ts) decrypts Auth.js v5 JWE cookies (`authjs.session-token` / `__Secure-authjs.session-token`) on upgrade, verifies membership (`OWNER` / `EDITOR` / `VIEWER`), rejects unauthorized sockets (`401` / `403` / `404`), and inspects incoming binary Yjs frames to drop `SyncStep2` / `Update` mutations sent by `VIEWER` connections on the server.
+- **Conflict-Free Yjs CRDT Editing (`yjs` + `@tiptap/extension-collaboration`):** Merges simultaneous keystrokes, formatting, and image changes across multiple open sessions cleanly with independent per-user Undo/Redo stacks (`StarterKit` `undoRedo: false`). Authoritative single-writer `room-init` (`canSeed`) coordination prevents duplicate content seeding when multiple users open an existing document simultaneously.
+- **Compact Image-Only Live Carets (`@tiptap/extension-collaboration-caret`):** Shows a thin `2px` colored cursor line topped with a compact `18px × 18px` circular user avatar badge (and translucent selection highlight) at each collaborator's exact writing position without obstructing surrounding lines.
+- **Immediate Presence Join/Leave & Live Event Push:** Closing a browser tab/window immediately triggers Yjs `Awareness` state removal in `ws.on("close")`, updating the other user's header to `"Only you"` in milliseconds. REST mutations (title edits, saves, comments, version restores, role upgrades/downgrades, and access revocations) push instantaneously over custom control frames (`WS_MESSAGE_CONTROL = 4`) via [`collab-events.ts`](src/lib/collab-events.ts).
+- **Graceful Serverless Fallback:** When `NEXT_PUBLIC_COLLAB_WS_ENABLED="false"` (automatically configured on Vercel), clients fall back seamlessly to 3-second HTTP presence polling (`POST /api/documents/[id]/presence`) and solo editing.
+
+---
+
+## Core & Extended Features
+
+| Feature | Implementation in `ajaia-docs` |
 | :--- | :--- |
-| **Document Dashboard** | Searchable grid/list views split into *Owned by me* and *Shared with me*, inline rename, owner-only delete, and clean 120-char plain-text excerpts (`extractExcerpt`). |
-| **Rich-Text Editor & Autosave** | Tiptap v3 (`StarterKit` + `Placeholder`, `immediatelyRender: false`), H1–H3 + paragraph selector, bold/italic/underline, bullet/ordered lists, blockquote, undo/redo, word/character count, and serialized 1.5s debounced autosave with retry backoff. |
-| **File Upload Import** | Multipart upload (`POST /api/documents/import`) via Strategy-pattern parsers (`MarkdownFileParser`, `PlainTextFileParser`). **Supported file types: `.txt` and `.md` up to 2 MB.** Unsupported extensions and oversized files return `400 ValidationError`. |
-| **Role-Based Access Control** | Server-enforced `OWNER`, `EDITOR`, and `VIEWER` policies (`src/domain/policies/document.policy.ts`) on every API route and echoed in UI state. |
-| **Sharing Management** | Owner-only Share modal (`ShareControl`) with email autocomplete against workspace users, role toggling (`EDITOR` / `VIEWER`), and instant revoke. |
-| **Live Presence & Role Sync** | Stateless HTTP heartbeat (`POST /api/documents/[id]/presence`) polled every 3s while tab is visible (15s active window), displaying active collaborator avatars and syncing live role downgrades or revocations. |
-| **Version History & Restore** | *Save version* manual snapshots + non-destructive one-click restore (`POST .../restore`), which automatically preserves current state as a `"Before restore"` snapshot before applying the target version. |
-| **Comments & Resolve** | Document-level comments sidebar (5s open / 10s background polling), optimistic comment creation (1–2,000 chars), Open/Resolved filter tabs, and one-click resolve/reopen. |
-| **Export (Markdown & PDF)** | Client-side `.md` download via `turndown` (preserving headings, lists, and `<u>` underline tags) and browser Print CSS PDF export (`window.print()` with `@media print`). |
-| **Theme & Responsive UX** | Notion/Linear-inspired `shadcn/ui` styling, light/dark/system theme switcher (`next-themes`), keyboard shortcuts, and mobile sheet/overflow drawers. |
+| **Authentication & Security** | Auth.js v5 (`Credentials` with `bcryptjs` 12-round hashing + `Google` OAuth via `@auth/prisma-adapter`), route protection in [`middleware.ts`](src/middleware.ts), Forgot/Reset password flow (`PasswordResetToken` with SHA-256 hashed 1h tokens), and safe Sign-Out redirect normalization. |
+| **Profile & Media Storage (ImageKit)** | Dedicated `/profile` page (`ProfileView`) for updating display name, changing/setting password, and uploading/removing profile photos (`profile-pictures` folder, max 2 MB JPG/PNG/WebP, automatic old `imageFileId` cleanup). Universal `<UserAvatar>` displays user photos across navbar, cards, sharing, comments, versions, and live carets. |
+| **Rich-Text Editor & US Letter Pagination** | Tiptap v3 (`H1`–`H3`, Bold, Italic, Underline, Bullet/Ordered lists, Blockquote, Horizontal Rule, Undo/Redo) paired with [`PaginationExtension`](src/lib/tiptap/pagination-extension.ts) for Google-Docs-style US Letter (`8.5" × 11"` / `816 × 1056px`) multi-page reflow, discrete page gaps, page footers (`Page k of N`), and live page count in `EditorStatusBar`. |
+| **Interactive Document Images** | Upload images into documents via ImageKit (`documents/${documentId}`, max 5 MB) persisted in `DocumentImage`. [`ResizableImageNode`](src/features/editor/components/resizable-image-node.tsx) adds corner drag-to-resize handles, `25% / 50% / 75% / 100%` presets, `Left / Center / Right` alignment, alt-text editing, and delete controls, validated safely in [`SanitizeHtmlContentSanitizer`](src/infrastructure/security/sanitize-html.sanitizer.ts). |
+| **Autosave & Version History** | Serialized 1.5s debounced autosave with retry backoff, manual *Save version* milestone snapshots, read-only Tiptap preview sheet, and non-destructive one-click restore (automatically preserves `"Before restore"`). |
+| **Dashboard & File Import** | Searchable grid/list dashboard split into *All*, *Owned by me*, and *Shared with me* tabs, inline rename, owner-only delete, 120-char plain-text excerpts, and `.md`/`.txt` file upload import (up to 2 MB via Strategy parsers). |
+| **Real-Time User Search & Sharing (RBAC)** | Owner-only Share modal with live debounced platform user search (`GET /api/users/search`), strict registered-user selection (prevents inviting non-existent emails), live `EDITOR` / `VIEWER` toggling, and instant revoke. |
+| **Comments & Direct PDF/MD Export** | Document-level comment sidebar with Open/Resolved filter, live comment sync, client-side Markdown download (`turndown`), and direct US Letter PDF download (`jspdf` in `html-to-pdf.ts`) + `@media print` CSS. |
+| **Async Email Queue (AMQPS + SMTP)** | RabbitMQ (`amqps://`) email publisher (`AmqpsEmailPublisher`), standalone worker ([`scripts/email-worker.ts`](scripts/email-worker.ts)), and Nodemailer HTML templates for welcome, password reset, and document-shared emails (with direct fallback when `RABBITMQ_URL` is unset). |
+| **Theming & Refined UI** | Deep Emerald-Teal editorial palette (`#0f766e` light / `#2dd4bf` dark), calm slate dark paper canvas, single icon-only `ThemeToggle`, custom SVG `BrandMark`, and elevated document editor header. |
 
 ---
 
 ## Tech Stack
 
-| Layer / Tool | Choice | Why |
+| Layer / Tool | Choice | Purpose |
 | :--- | :--- | :--- |
-| **Framework** | Next.js `15.5.29` (App Router) & React `19` | Full-stack TypeScript routing, standalone Docker output, and App Router API controllers in a single deployable unit. |
-| **Language** | TypeScript (`strict: true`) | End-to-end type safety across DTOs, repository interfaces, services, and `api-client.ts`. |
-| **UI & Styling** | Tailwind CSS v4, `shadcn/ui` (`@base-ui/react`), `lucide-react`, `sonner` | Accessible Radix/Base UI primitives with minimal Notion/Linear typography and crisp dark/light theming. |
-| **Rich-Text Editor** | Tiptap `^3.35.2` (`@tiptap/react`, `starter-kit`, `placeholder`) | Extensible ProseMirror editing with SSR-safe initialization (`immediatelyRender: false`) and clean HTML serialization. |
-| **Database & ORM** | PostgreSQL 16 + Prisma `^7.10.1` (`@prisma/adapter-pg`) | Strong relational integrity (cascades, unique `(documentId, userId)` constraints, FK indexes) and explicit domain mapping. |
-| **Parsing & Security** | `marked`, `turndown`, `sanitize-html` | Reliable Markdown ↔ HTML conversion paired with server-side tag/attribute allowlist sanitization. |
-| **Testing** | Vitest `^5.1.2`, `@vitest/coverage-v8`, `jsdom` | Fast dependency-free unit tests for domain policies, services, utilities, and automated layer-boundary assertions. |
-| **Containers** | Docker & Docker Compose | Reproducible one-command local startup (`postgres:16-alpine` + multi-stage `node:22-alpine` app image). |
+| **Framework & Runtime** | Next.js `15.5.29` (App Router), React `19`, custom Node server | Full-stack SSR/API routing plus unified HTTP + WebSocket entrypoint (`server.ts`). |
+| **Language** | TypeScript (`strict: true`) | End-to-end type safety across domain contracts, services, API client, and UI slices. |
+| **UI & Styling** | Tailwind CSS v4, `shadcn/ui` (`@base-ui/react`), `lucide-react`, `sonner`, `next-themes` | Responsive accessible primitives, icon-only dark/light toggle, and toast feedback. |
+| **Editor & Real-Time** | Tiptap `3.35.2`, `yjs`, `y-websocket`, `y-protocols`, `ws`, `lib0` | CRDT multi-user editing, avatar cursor carets, interactive image nodes, and US Letter visual pagination. |
+| **Auth & Security** | Auth.js v5 (`next-auth`), `@auth/prisma-adapter`, `bcryptjs`, `sanitize-html` | Credentials + Google OAuth JWE sessions, server RBAC, and strict HTML/image attribute sanitization. |
+| **Database & ORM** | PostgreSQL 16 + Prisma `7.10.1` (`@prisma/adapter-pg`) | Relational persistence (`users`, `accounts`, `sessions`, `password_reset_tokens`, `documents`, `document_images`, `document_shares`, `document_versions`, `comments`, `document_presence`). |
+| **Media & Async Messaging** | `imagekit` (`6.0.0`), `amqplib`, `nodemailer` | Cloud image storage/transformations and AMQPS email worker queue. |
+| **Import & Export** | `marked`, `turndown`, `jspdf` | `.md`/`.txt` import parsing, Markdown export, and direct US Letter PDF generation. |
+| **Testing & Containers** | Vitest `5.1.2`, `@vitest/coverage-v8`, `jsdom`, Docker Compose | Unit/architecture/WebSocket tests and reproducible `postgres:16-alpine` + `node:22-alpine` containers. |
 
 ---
 
@@ -60,55 +67,39 @@ All workspace data is seeded idempotently by `prisma/seed.ts`. There is no passw
 
 ### Prerequisites
 - **Option 1 (Docker):** Docker & Docker Compose
-- **Option 2 (Manual):** Node.js `20+` (built on Node `22`/`24`), npm, and Docker (for local PostgreSQL 16) or an external PostgreSQL connection string
+- **Option 2 (Manual):** Node.js `20+` (built on Node `22`/`24`), npm, and PostgreSQL 16 (via `docker compose up -d db` or cloud Postgres)
 
-### Option 1: One-Command Docker
-
-```bash
-docker compose up --build
-```
-
-The `db` container starts `postgres:16-alpine` with a healthcheck, and the `app` container builds the Next.js standalone server, pushes the Prisma schema, seeds the 3 demo users and sample documents, and serves the app on **`http://localhost:3000`**.
-
-To run in detached mode:
+### Option 1: One-Command Docker (Recommended — Full WebSocket + DB Stack)
 
 ```bash
 docker compose up -d --build
 ```
 
+Docker starts `ajaia_docs_db` (`postgres:16-alpine`), builds Next.js + `server.mjs`, pushes the Prisma schema, seeds sample data, and serves HTTP + WebSockets on **`http://localhost:3000`**.
+
 ### Option 2: Manual Local Setup
 
-1. **Start PostgreSQL:**
-   ```bash
-   docker compose up -d db
-   ```
-2. **Configure environment variables:**
-   Copy `.env.example` to `.env` (default points to the local Docker Postgres container on port `5432`):
-   ```bash
-   cp .env.example .env
-   ```
-   *(On Windows PowerShell: `Copy-Item .env.example .env`)*
-3. **Install dependencies and generate Prisma Client:**
+1. Start PostgreSQL: `docker compose up -d db`
+2. Copy `.env.example` to `.env` (`cp .env.example .env`) and fill in secrets (`AUTH_SECRET`, `JWT_SECRET`, optional `GOOGLE_OAUTH_*`, `IMAGEKIT_*`, `RABBITMQ_URL`, `SMTP_*`).
+3. Install dependencies and generate Prisma Client:
    ```bash
    npm install
    npx prisma generate
    ```
-4. **Push schema and seed demo data:**
+4. Push schema and seed initial accounts/documents:
    ```bash
    npx prisma db push
    npx prisma db seed
    ```
-5. **Start the development server:**
+5. Start the unified HTTP + WebSocket development server:
    ```bash
    npm run dev
    ```
-   Open **`http://localhost:3000`**.
+   Open **`http://localhost:3000`**. *(Optional email queue consumer: `npm run worker:email`.)*
 
 ---
 
 ## Automated Testing & Verification
-
-Run the test suite, typechecker, and linter:
 
 ```bash
 npm test
@@ -116,29 +107,11 @@ npm run typecheck
 npm run lint
 ```
 
-### Observed Test Results
-
-Running `npm test` (`vitest run`) executes unit, domain policy, service, utility, and architectural boundary suites (using in-memory fake repositories for service tests):
-
-- **Unit & Architecture Suites:** **17 test files passed (49 tests passed)**
-- **Integration Suite (`tests/api/sharing-flow.integration.test.ts`):** **1 file / 2 tests skipped** automatically when `DATABASE_URL_TEST` is unset (total **18 test files / 51 tests**).
-
-To run the real PostgreSQL RBAC & sharing integration test (`tests/api/sharing-flow.integration.test.ts`):
-
-```bash
-docker compose exec db createdb -U ajaia_user ajaia_docs_test
-```
-Set `DATABASE_URL_TEST="postgresql://ajaia_user:ajaia_password@localhost:5432/ajaia_docs_test?schema=public"` in `.env` (or your shell), push the schema against it, and run:
-
-```bash
-npm run test:integration
-```
-
-For coverage metrics on pure domain, service, parser, and utility modules:
-
-```bash
-npm run test:coverage
-```
+### Observed Verification Results
+- **`npm run typecheck` (`tsc --noEmit`):** Passed (`0` errors).
+- **`npm run lint` (`eslint`):** Passed (`0` errors, `0` warnings).
+- **`npm test` (`vitest run`):** **27 test files passed (72 tests passed)** covering domain policies, services (auth, profile, media, document, share, import, user, collaboration, health), WebSocket auth/RBAC protocol (`ws-collab.test.ts`), pagination & image carets (`tiptap-pagination-caret.test.ts`), HTML sanitizer (`sanitize-html.sanitizer.test.ts`), Auth.js redirect safety (`auth-redirect.test.ts`), ImageKit adapter, AMQPS publisher, and Clean Architecture boundary checks (`layer-boundaries.test.ts`).
+- **Integration Suite (`tests/api/sharing-flow.integration.test.ts`):** **1 file / 2 tests skipped** automatically when `DATABASE_URL_TEST` is unset (total **28 test files / 74 tests**).
 
 ---
 
@@ -146,34 +119,32 @@ npm run test:coverage
 
 ```text
 ajaia-docs/
+├── server.ts                        # Unified Next.js HTTP + authenticated WebSocket entrypoint
 ├── prisma/
-│   ├── schema.prisma                # PostgreSQL schema (User, Document, Share, Version, Comment, Presence)
-│   └── seed.ts                      # Idempotent demo workspace seed (3 users, 3 docs, shares, versions, comments)
-├── src/
-│   ├── domain/                      # Pure domain entities/DTOs, AppError hierarchy, RBAC policies, repo contracts
-│   ├── services/                    # Application services (Document, Share, Import, Collaboration, User, Health) + parsers
-│   ├── infrastructure/              # Prisma*Repository implementations, Prisma-to-DTO mappers, sanitize-html adapter
-│   ├── lib/                         # DI container (container.ts), prisma singleton proxy, api-client, api-handler, auth, env
-│   ├── app/                         # Next.js App Router pages, layout, and thin REST API routes (/api/**)
-│   ├── components/                  # Shared layout components (navbar, theme toggle, role badge) & shadcn/ui primitives
-│   └── features/                    # Vertical UI slices (dashboard, editor, sharing, collaboration, history, comments, export)
-├── tests/                           # Mirrored Vitest suites (domain, services, features, lib, architecture, api integration)
+│   ├── schema.prisma                # PostgreSQL schema (Auth, Profiles, Docs, Images, Shares, Versions, Comments, Presence)
+│   └── seed.ts                      # Idempotent seed (3 accounts with passwords/avatars, 3 docs, shares, versions, comments)
+├── public/avatars/                  # Crisp portrait SVGs (amir, sara, omar, default-user)
 ├── scripts/
-│   └── package-submission.mjs       # Clean submission packager (`npm run package:submission`)
-├── docs/
-│   └── VIDEO_SCRIPT.md              # 4-minute timed walkthrough script
-├── ARCHITECTURE.md                  # System architecture, Mermaid diagram, data model & tradeoffs
-├── AI_WORKFLOW.md                   # AI tools, speedups, human interventions & verification
-├── SUBMISSION.md                    # Google Drive package manifest & assignment checklist
-└── PORTAL_SUBMISSION.md             # Concise email/portal attachment summary
+│   ├── build-collab-server.mjs      # Bundles server.ts -> dist-server/server.mjs & .next/standalone/server.mjs
+│   ├── email-worker.ts              # Standalone AMQPS RabbitMQ email consumer
+│   └── vercel-build.mjs             # Vercel build hook running prisma generate + db push + next build
+├── src/
+│   ├── domain/                      # Pure DTOs, AppError hierarchy, RBAC policies, repository/service interfaces
+│   ├── services/                    # Application services (Auth, Profile, Media, Document, Share, Import, Collaboration, User, Health)
+│   ├── infrastructure/              # Prisma repos/mappers, ImageKit adapter, AMQPS/SMTP messaging, HTML sanitizer, WS collab server
+│   ├── lib/                         # DI container, lazy prisma proxy, api-client, api-handler, auth helpers, Tiptap extensions & pagination
+│   ├── app/                         # App Router pages ((auth), /, /profile, /documents/[id]) & REST endpoints (/api/**)
+│   ├── components/                  # BrandMark, UserAvatar, ThemeToggle, AppNavbar, RoleBadge & shadcn/ui primitives
+│   └── features/                    # Vertical slices (auth, profile, dashboard, editor, sharing, collaboration, history, comments, export)
+├── tests/                           # 28 Vitest suites (domain, services, infrastructure, features, lib, architecture, api integration)
+└── docs/                            # ARCHITECTURE.md, AI_WORKFLOW.md, AI_LOG.md, SUBMISSION.md, VIDEO_SCRIPT.md
 ```
 
 ---
 
-## Known Limitations
+## Known Limitations & Tradeoffs
 
-- **Polling vs. Operational Transform / CRDT:** Collaborator presence (3s poll) and comments (5s/10s poll) use stateless HTTP polling rather than WebSockets or Yjs CRDTs. Simultaneous edits to the exact same paragraph follow last-write-wins at 1.5s autosave boundaries.
-- **Document-Level Comments:** Comments attach to the document rather than floating ProseMirror text selection ranges, avoiding anchor drift across restores and edits.
-- **Print-Dialog PDF Export:** PDF export formats the document with `@media print` CSS and invokes `window.print()`, relying on the browser's **Save as PDF** dialog rather than server-side headless Chromium rendering.
-- **Demo Account Switcher Auth:** Authentication uses a cookie/header team-member switcher (`ajaia_user_id` / `x-user-id`) for 60-second evaluation rather than passwords or OAuth.
-- **Import Format Scope:** File uploads support `.txt` and `.md` up to 2 MB; `.docx` and `.pdf` parsing are outside the 4–6 hour scope.
+- **Serverless vs. Persistent WebSockets:** Vercel Serverless Functions do not host long-lived WebSocket rooms, so Vercel deployments automatically set `NEXT_PUBLIC_COLLAB_WS_ENABLED="false"` and fall back cleanly to HTTP polling presence and autosave, whereas Docker / Node (`server.ts` / `server.mjs`) enable full real-time Yjs CRDT synchronization and live cursor carets.
+- **Single-Node Room State:** In-memory Yjs rooms in `ws-collab-server.ts` run on a single Node instance (synced to PostgreSQL on save/restore); horizontal multi-instance scaling would add a Redis pub/sub Yjs adapter.
+- **Document-Level Comments:** Comments attach at document scope rather than inline ProseMirror text-range anchors so threads remain stable across concurrent edits and version restores.
+- **Import Scope:** Document file uploads support `.md` and `.txt` up to `2 MB` (while document image uploads support JPG/PNG/WebP up to `5 MB` via ImageKit).
