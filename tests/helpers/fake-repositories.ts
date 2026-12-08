@@ -1,31 +1,46 @@
 import type { ICommentRepository } from "@/domain/repositories/comment.repository.interface";
+import type { IDocumentImageRepository } from "@/domain/repositories/document-image.repository.interface";
 import type { IDocumentRepository } from "@/domain/repositories/document.repository.interface";
 import type { IHealthRepository } from "@/domain/repositories/health.repository.interface";
+import type { IPasswordResetTokenRepository } from "@/domain/repositories/password-reset-token.repository.interface";
 import type { IPresenceRepository } from "@/domain/repositories/presence.repository.interface";
 import type { IShareRepository } from "@/domain/repositories/share.repository.interface";
 import type { IUserRepository } from "@/domain/repositories/user.repository.interface";
 import type { IVersionRepository } from "@/domain/repositories/version.repository.interface";
+import type { IEmailQueuePublisher } from "@/domain/services/email-queue.interface";
 import type {
+  IImageStorageService,
+  ImageTransformOptions,
+  ImageUploadResult,
+} from "@/domain/services/image-storage.interface";
+import type {
+  AuthUserDTO,
   CommentDTO,
   DocumentDetailDTO,
   DocumentDTO,
+  DocumentImageDTO,
   DocumentListSourceItem,
+  PasswordResetTokenDTO,
   PresenceDTO,
   Role,
   ShareDTO,
   ShareRole,
   UserDTO,
+  UserProfileDTO,
   VersionDTO,
   VersionSummaryDTO,
 } from "@/domain/types";
 import { SanitizeHtmlContentSanitizer } from "@/infrastructure/security/sanitize-html.sanitizer";
+import { AuthService } from "@/services/auth.service";
 import { CollaborationService } from "@/services/collaboration.service";
 import { DocumentService } from "@/services/document.service";
 import { HealthService } from "@/services/health.service";
 import { ImportService } from "@/services/import.service";
+import { MediaService } from "@/services/media.service";
 import { FileParserRegistry } from "@/services/parsers/file-parser.registry";
 import { MarkdownFileParser } from "@/services/parsers/markdown-file.parser";
 import { PlainTextFileParser } from "@/services/parsers/plain-text-file.parser";
+import { ProfileService } from "@/services/profile.service";
 import { ShareService } from "@/services/share.service";
 import { UserService } from "@/services/user.service";
 import { TEST_USERS } from "./builders";
@@ -55,7 +70,11 @@ interface StoredPresence {
 
 export class InMemoryStore {
   users: UserDTO[] = [TEST_USERS.amir, TEST_USERS.sara, TEST_USERS.omar];
+  passwordHashes = new Map<string, string | null>();
+  imageFileIds = new Map<string, string | null>();
+  resetTokens: PasswordResetTokenDTO[] = [];
   documents: StoredDocument[] = [];
+  documentImages: DocumentImageDTO[] = [];
   shares: StoredShare[] = [];
   versions: VersionDTO[] = [];
   comments: CommentDTO[] = [];
@@ -81,16 +100,298 @@ export class FakeUserRepository implements IUserRepository {
     return this.store.users.find((u) => u.id === id) ?? null;
   }
 
+  async findProfileById(id: string): Promise<UserProfileDTO | null> {
+    const user = await this.findById(id);
+    if (!user) return null;
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      avatarColor: user.avatarColor,
+      image: user.image ?? null,
+      imageFileId: this.store.imageFileIds.get(user.id) ?? null,
+      hasPassword: Boolean(this.store.passwordHashes.get(user.id)),
+      createdAt: new Date("2026-12-07T10:00:00.000Z"),
+    };
+  }
+
+  async findAuthById(id: string): Promise<AuthUserDTO | null> {
+    const user = await this.findById(id);
+    if (!user) return null;
+    return {
+      ...user,
+      passwordHash: this.store.passwordHashes.get(user.id) ?? null,
+      emailVerified: null,
+      imageFileId: this.store.imageFileIds.get(user.id) ?? null,
+    };
+  }
+
   async findByEmail(email: string): Promise<UserDTO | null> {
     return (
       this.store.users.find(
-        (u) => u.email.toLowerCase() === email.toLowerCase()
+        (u) => u.email.toLowerCase() === email.trim().toLowerCase()
       ) ?? null
     );
   }
 
+  async findAuthByEmail(email: string): Promise<AuthUserDTO | null> {
+    const user = await this.findByEmail(email);
+    if (!user) return null;
+    return {
+      ...user,
+      passwordHash: this.store.passwordHashes.get(user.id) ?? null,
+      emailVerified: null,
+      imageFileId: this.store.imageFileIds.get(user.id) ?? null,
+    };
+  }
+
   async findAll(): Promise<UserDTO[]> {
     return [...this.store.users].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async searchByQuery(query: string, limit = 10): Promise<UserDTO[]> {
+    const trimmed = query.trim().toLowerCase();
+    const safeLimit = Math.min(Math.max(limit, 1), 20);
+    return [...this.store.users]
+      .filter((u) => {
+        if (!trimmed) return true;
+        return (
+          u.name.toLowerCase().includes(trimmed) ||
+          u.email.toLowerCase().includes(trimmed)
+        );
+      })
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, safeLimit);
+  }
+
+  async createWithPassword(input: {
+    name: string;
+    email: string;
+    passwordHash: string;
+    avatarColor: string;
+  }): Promise<UserDTO> {
+    const user: UserDTO = {
+      id: this.store.nextId("usr"),
+      name: input.name,
+      email: input.email.trim().toLowerCase(),
+      avatarColor: input.avatarColor,
+      image: "/avatars/default-user.svg",
+    };
+    this.store.users.push(user);
+    this.store.passwordHashes.set(user.id, input.passwordHash);
+    return user;
+  }
+
+  async updateProfile(
+    userId: string,
+    input: { name?: string }
+  ): Promise<UserDTO> {
+    const idx = this.store.users.findIndex((u) => u.id === userId);
+    if (idx === -1) throw new Error(`Missing user ${userId}`);
+    const updated: UserDTO = {
+      ...this.store.users[idx],
+      ...(input.name !== undefined ? { name: input.name } : {}),
+    };
+    this.store.users[idx] = updated;
+    return updated;
+  }
+
+  async updateProfilePicture(
+    userId: string,
+    input: { image: string | null; imageFileId: string | null }
+  ): Promise<UserDTO> {
+    const idx = this.store.users.findIndex((u) => u.id === userId);
+    if (idx === -1) throw new Error(`Missing user ${userId}`);
+    const updated: UserDTO = {
+      ...this.store.users[idx],
+      image: input.image,
+    };
+    this.store.users[idx] = updated;
+    this.store.imageFileIds.set(userId, input.imageFileId);
+    return updated;
+  }
+
+  async updatePasswordHash(
+    userId: string,
+    passwordHash: string
+  ): Promise<void> {
+    this.store.passwordHashes.set(userId, passwordHash);
+  }
+}
+
+export class FakeDocumentImageRepository
+  implements IDocumentImageRepository
+{
+  constructor(private readonly store: InMemoryStore) {}
+
+  async create(input: {
+    documentId: string;
+    url: string;
+    fileId: string;
+    createdById: string;
+  }): Promise<DocumentImageDTO> {
+    const record: DocumentImageDTO = {
+      id: this.store.nextId("img"),
+      documentId: input.documentId,
+      url: input.url,
+      fileId: input.fileId,
+      thumbnailUrl: input.url,
+      createdById: input.createdById,
+      createdAt: new Date(),
+    };
+    this.store.documentImages.push(record);
+    return record;
+  }
+
+  async findByDocumentId(documentId: string): Promise<DocumentImageDTO[]> {
+    return this.store.documentImages.filter((i) => i.documentId === documentId);
+  }
+
+  async findByDocumentAndFileId(
+    documentId: string,
+    fileId: string
+  ): Promise<DocumentImageDTO | null> {
+    return (
+      this.store.documentImages.find(
+        (i) => i.documentId === documentId && i.fileId === fileId
+      ) ?? null
+    );
+  }
+
+  async deleteById(id: string): Promise<void> {
+    this.store.documentImages = this.store.documentImages.filter(
+      (i) => i.id !== id
+    );
+  }
+}
+
+export class FakeImageStorageService implements IImageStorageService {
+  uploads: Array<{ fileName: string; folder: string; fileId: string; url: string }> =
+    [];
+  deletedFileIds: string[] = [];
+  private seq = 1;
+
+  isConfigured(): boolean {
+    return true;
+  }
+
+  async uploadImage(input: {
+    buffer: Buffer;
+    fileName: string;
+    folder: string;
+  }): Promise<ImageUploadResult> {
+    const id = `ik_file_${this.seq++}`;
+    const url = `https://ik.imagekit.io/demo/${input.folder}/${id}_${input.fileName}`;
+    this.uploads.push({
+      fileName: input.fileName,
+      folder: input.folder,
+      fileId: id,
+      url,
+    });
+    return {
+      url,
+      fileId: id,
+      thumbnailUrl: this.getThumbnailUrl(url),
+    };
+  }
+
+  async deleteImage(fileId: string): Promise<void> {
+    this.deletedFileIds.push(fileId);
+  }
+
+  getOptimizedUrl(url: string, options: ImageTransformOptions = {}): string {
+    const parts: string[] = [];
+    if (options.width) parts.push(`w-${options.width}`);
+    if (options.height) parts.push(`h-${options.height}`);
+    if (options.quality) parts.push(`q-${options.quality}`);
+    if (options.format) parts.push(`f-${options.format}`);
+    parts.push("pr-true");
+    return `${url}?tr=${parts.join(",")}`;
+  }
+
+  getThumbnailUrl(url: string): string {
+    return this.getOptimizedUrl(url, {
+      width: 200,
+      height: 200,
+      quality: 80,
+      format: "auto",
+    });
+  }
+}
+
+export class FakePasswordResetTokenRepository
+  implements IPasswordResetTokenRepository
+{
+  constructor(private readonly store: InMemoryStore) {}
+
+  async create(input: {
+    email: string;
+    token: string;
+    expires: Date;
+  }): Promise<PasswordResetTokenDTO> {
+    const record: PasswordResetTokenDTO = {
+      id: this.store.nextId("prt"),
+      email: input.email.trim().toLowerCase(),
+      token: input.token,
+      expires: input.expires,
+      createdAt: new Date(),
+    };
+    this.store.resetTokens.push(record);
+    return record;
+  }
+
+  async findByToken(tokenHash: string): Promise<PasswordResetTokenDTO | null> {
+    return (
+      this.store.resetTokens.find((item) => item.token === tokenHash) ?? null
+    );
+  }
+
+  async deleteById(id: string): Promise<void> {
+    this.store.resetTokens = this.store.resetTokens.filter(
+      (item) => item.id !== id
+    );
+  }
+
+  async deleteByEmail(email: string): Promise<void> {
+    const normalized = email.trim().toLowerCase();
+    this.store.resetTokens = this.store.resetTokens.filter(
+      (item) => item.email.toLowerCase() !== normalized
+    );
+  }
+}
+
+export class FakeEmailQueuePublisher implements IEmailQueuePublisher {
+  welcomeEmails: Array<{ to: string; name: string }> = [];
+  resetEmails: Array<{ to: string; resetLink: string }> = [];
+  sharedEmails: Array<{
+    to: string;
+    recipientName: string;
+    sharedByName: string;
+    documentTitle: string;
+    documentUrl: string;
+    role: ShareRole;
+  }> = [];
+
+  async publishWelcomeEmail(input: { to: string; name: string }): Promise<void> {
+    this.welcomeEmails.push(input);
+  }
+
+  async publishPasswordResetEmail(input: {
+    to: string;
+    resetLink: string;
+  }): Promise<void> {
+    this.resetEmails.push(input);
+  }
+
+  async publishDocumentSharedEmail(input: {
+    to: string;
+    recipientName: string;
+    sharedByName: string;
+    documentTitle: string;
+    documentUrl: string;
+    role: ShareRole;
+  }): Promise<void> {
+    this.sharedEmails.push(input);
   }
 }
 
@@ -438,7 +739,11 @@ export class FakeHealthRepository implements IHealthRepository {
 
 export function buildServices(store = new InMemoryStore()) {
   const userRepo = new FakeUserRepository(store);
+  const resetTokenRepo = new FakePasswordResetTokenRepository(store);
+  const emailQueue = new FakeEmailQueuePublisher();
+  const imageStorage = new FakeImageStorageService();
   const documentRepo = new FakeDocumentRepository(store);
+  const documentImageRepo = new FakeDocumentImageRepository(store);
   const shareRepo = new FakeShareRepository(store);
   const versionRepo = new FakeVersionRepository(store);
   const commentRepo = new FakeCommentRepository(store);
@@ -452,12 +757,24 @@ export function buildServices(store = new InMemoryStore()) {
   ]);
 
   const userService = new UserService(userRepo);
+  const authService = new AuthService(userRepo, resetTokenRepo, emailQueue);
+  const profileService = new ProfileService(userRepo, imageStorage);
+  const mediaService = new MediaService(
+    documentRepo,
+    documentImageRepo,
+    imageStorage
+  );
   const documentService = new DocumentService(
     documentRepo,
     versionRepo,
     sanitizer
   );
-  const shareService = new ShareService(documentRepo, shareRepo, userRepo);
+  const shareService = new ShareService(
+    documentRepo,
+    shareRepo,
+    userRepo,
+    emailQueue
+  );
   const importService = new ImportService(parserRegistry, documentService);
   const collaborationService = new CollaborationService(
     documentRepo,
@@ -469,12 +786,19 @@ export function buildServices(store = new InMemoryStore()) {
   return {
     store,
     userRepo,
+    resetTokenRepo,
+    emailQueue,
+    imageStorage,
     documentRepo,
+    documentImageRepo,
     shareRepo,
     versionRepo,
     commentRepo,
     presenceRepo,
     userService,
+    authService,
+    profileService,
+    mediaService,
     documentService,
     shareService,
     importService,

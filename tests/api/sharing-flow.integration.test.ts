@@ -1,6 +1,12 @@
 import { execSync } from "node:child_process";
 import { NextRequest } from "next/server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+let activeSessionUserId: string | null = null;
+vi.mock("@/auth", () => ({
+  auth: async () =>
+    activeSessionUserId ? { user: { id: activeSessionUserId } } : null,
+}));
 
 const TEST_DB_URL = process.env.DATABASE_URL_TEST?.trim();
 const hasTestDb = Boolean(TEST_DB_URL);
@@ -78,20 +84,26 @@ describe.skipIf(!hasTestDb)("API integration: sharing & RBAC flow", () => {
   function jsonRequest(
     url: string,
     method: string,
-    userId: string,
+    userId: string | null,
     body?: unknown
   ) {
+    activeSessionUserId = userId;
     return new NextRequest(url, {
       method,
       headers: {
         "Content-Type": "application/json",
-        "x-user-id": userId,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   }
 
   it("enforces full create -> share VIEWER -> upgrade EDITOR -> revoke lifecycle", async () => {
+    const unauthRes = await docsRoute.GET(
+      jsonRequest("http://localhost:3000/api/documents", "GET", null),
+      { params: Promise.resolve({}) }
+    );
+    expect(unauthRes.status).toBe(401);
+
     // 1. Amir creates a doc
     const createRes = await docsRoute.POST(
       jsonRequest("http://localhost:3000/api/documents", "POST", amirId, {
@@ -222,6 +234,7 @@ describe.skipIf(!hasTestDb)("API integration: sharing & RBAC flow", () => {
   });
 
   it("imports .md files via multipart and rejects .pdf with 400", async () => {
+    activeSessionUserId = amirId;
     const mdForm = new FormData();
     mdForm.append(
       "file",
@@ -233,7 +246,6 @@ describe.skipIf(!hasTestDb)("API integration: sharing & RBAC flow", () => {
     const mdRes = await importRoute.POST(
       new NextRequest("http://localhost:3000/api/documents/import", {
         method: "POST",
-        headers: { "x-user-id": amirId },
         body: mdForm,
       }),
       { params: Promise.resolve({}) }
@@ -244,6 +256,7 @@ describe.skipIf(!hasTestDb)("API integration: sharing & RBAC flow", () => {
     };
     expect(mdJson.document.title).toBe("Release Notes");
 
+    activeSessionUserId = amirId;
     const pdfForm = new FormData();
     pdfForm.append(
       "file",
@@ -253,7 +266,6 @@ describe.skipIf(!hasTestDb)("API integration: sharing & RBAC flow", () => {
     const pdfRes = await importRoute.POST(
       new NextRequest("http://localhost:3000/api/documents/import", {
         method: "POST",
-        headers: { "x-user-id": amirId },
         body: pdfForm,
       }),
       { params: Promise.resolve({}) }
