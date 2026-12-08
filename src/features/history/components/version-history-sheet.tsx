@@ -14,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -36,7 +36,6 @@ import { describeVersion } from "@/features/history/utils/version-helpers";
 import {
   formatExactDate,
   formatRelativeTime,
-  getInitials,
 } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 
@@ -174,14 +173,13 @@ export function VersionHistorySheet({
                           </Badge>
 
                           <div className="mt-2 flex items-center gap-1.5">
-                            <Avatar size="sm" className="size-4">
-                              <AvatarFallback
-                                style={{ backgroundColor: ver.createdBy.avatarColor }}
-                                className="text-[8px] font-semibold text-white"
-                              >
-                                {getInitials(ver.createdBy.name)}
-                              </AvatarFallback>
-                            </Avatar>
+                            <UserAvatar
+                              name={ver.createdBy.name}
+                              image={ver.createdBy.image}
+                              avatarColor={ver.createdBy.avatarColor}
+                              size="sm"
+                              className="size-4"
+                            />
                             <span className="truncate text-[11px] text-muted-foreground">
                               {ver.createdBy.name}
                             </span>

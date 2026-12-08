@@ -2,7 +2,7 @@
 
 import { CheckCircle2, RotateCcw } from "lucide-react";
 import type { CommentDTO } from "@/domain/types";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +13,6 @@ import {
 import {
   formatExactDate,
   formatRelativeTime,
-  getInitials,
 } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 
@@ -36,14 +35,12 @@ export function CommentItem({ comment, onToggleResolved }: CommentItemProps) {
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <Avatar size="sm">
-            <AvatarFallback
-              style={{ backgroundColor: comment.author.avatarColor }}
-              className="text-[10px] font-semibold text-white"
-            >
-              {getInitials(comment.author.name)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar
+            name={comment.author.name}
+            image={comment.author.image}
+            avatarColor={comment.author.avatarColor}
+            size="sm"
+          />
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-foreground">
               {comment.author.name}

@@ -32,10 +32,15 @@ export function VersionPreview({ title, content }: VersionPreviewProps) {
   }, [editor, content]);
 
   return (
-    <div className="space-y-4 rounded-xl border border-border/80 bg-card p-5">
-      <h3 className="border-b border-border/60 pb-3 text-lg font-semibold tracking-tight text-foreground">
-        {title}
-      </h3>
+    <div className="mx-auto min-h-[480px] w-full max-w-[816px] space-y-4 rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] p-6 shadow-xs sm:p-10">
+      <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+        <h3 className="text-lg font-semibold tracking-tight text-foreground">
+          {title}
+        </h3>
+        <span className="shrink-0 rounded border border-border/70 bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+          Letter · 8.5&quot; × 11&quot;
+        </span>
+      </div>
       <EditorContent editor={editor} />
     </div>
   );

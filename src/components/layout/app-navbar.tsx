@@ -2,27 +2,19 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { FileText, Search, X } from "lucide-react";
-import type { UserDTO } from "@/domain/types";
+import { Search, X } from "lucide-react";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { UserSwitcher } from "@/features/dashboard/components/user-switcher";
+import { UserMenu } from "@/features/auth";
 
 interface AppNavbarProps {
-  users: UserDTO[];
-  currentUser: UserDTO | null;
-  isLoadingUsers?: boolean;
-  onUserSwitched: (user: UserDTO) => Promise<void> | void;
   searchQuery?: string;
   onSearchChange?: (value: string) => void;
 }
 
 export function AppNavbar({
-  users,
-  currentUser,
-  isLoadingUsers = false,
-  onUserSwitched,
   searchQuery = "",
   onSearchChange,
 }: AppNavbarProps) {
@@ -59,11 +51,9 @@ export function AppNavbar({
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2 rounded-lg py-1 pr-2 transition-opacity duration-150 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex shrink-0 items-center gap-2.5 rounded-lg py-1 pr-2 transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-            <FileText className="size-4" />
-          </span>
+          <BrandMark size="sm" />
           <span className="text-sm font-semibold tracking-tight text-foreground">
             Ajaia Docs
           </span>
@@ -102,12 +92,7 @@ export function AppNavbar({
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           <ThemeToggle />
-          <UserSwitcher
-            users={users}
-            currentUser={currentUser}
-            isLoading={isLoadingUsers}
-            onUserSwitched={onUserSwitched}
-          />
+          <UserMenu />
         </div>
       </div>
     </header>

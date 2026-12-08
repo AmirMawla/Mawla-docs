@@ -1,7 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="8" fill="#2563EB" />
-  <path d="M10 8.5C10 7.67157 10.6716 7 11.5 7H17.5L22 11.5V23.5C22 24.3284 21.3284 25 20.5 25H11.5C10.6716 25 10 24.3284 10 23.5V8.5Z" fill="white" fill-opacity="0.95" />
-  <path d="M17.5 7V11.5H22" fill="#BFDBFE" />
-  <rect x="12.5" y="14.5" width="7" height="1.5" rx="0.75" fill="#2563EB" />
-  <rect x="12.5" y="18" width="5" height="1.5" rx="0.75" fill="#2563EB" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="3" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F766E" />
+      <stop offset="55%" stop-color="#0D9488" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+    <linearGradient id="fold" x1="22" y1="8.5" x2="29" y2="15.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#99F6E4" />
+      <stop offset="100%" stop-color="#CCFBF1" />
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="10" fill="url(#bg)" />
+  <rect x="13" y="6.8" width="17" height="22.4" rx="3" fill="#ECFDF5" fill-opacity="0.22" />
+  <path d="M10.5 11.5C10.5 9.98122 11.7312 8.75 13.25 8.75H22L28.5 15.25V28.25C28.5 29.7688 27.2688 31 25.75 31H13.25C11.7312 31 10.5 29.7688 10.5 28.25V11.5Z" fill="#FFFFFF" fill-opacity="0.98" />
+  <path d="M22 8.75V13.75C22 14.5784 22.6716 15.25 23.5 15.25H28.5L22 8.75Z" fill="url(#fold)" />
+  <rect x="14" y="17.8" width="11" height="2" rx="1" fill="#0F766E" />
+  <rect x="14" y="21.8" width="8.5" height="2" rx="1" fill="#0D9488" fill-opacity="0.72" />
+  <rect x="14" y="25.8" width="5.5" height="2" rx="1" fill="#14B8A6" fill-opacity="0.65" />
+  <path d="M31.6 24L32.45 26.3L34.75 27.15L32.45 28L31.6 30.3L30.75 28L28.45 27.15L30.75 26.3L31.6 24Z" fill="#FDE68A" />
 </svg>

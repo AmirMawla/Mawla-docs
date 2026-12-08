@@ -3,7 +3,7 @@
 import { Trash2 } from "lucide-react";
 import type { Role, ShareDTO, ShareRole, UserDTO } from "@/domain/types";
 import { RoleBadge } from "@/components/shared/role-badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -18,7 +18,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { SHARE_ROLE_LABELS } from "@/features/sharing/utils/share-helpers";
-import { getInitials } from "@/lib/format/date";
 
 const OWNER_ROLE: Role = "OWNER";
 
@@ -26,14 +25,12 @@ export function OwnerMemberRow({ owner }: { owner: UserDTO }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5">
       <div className="flex min-w-0 items-center gap-2.5">
-        <Avatar size="sm">
-          <AvatarFallback
-            style={{ backgroundColor: owner.avatarColor }}
-            className="text-[10px] font-semibold text-white"
-          >
-            {getInitials(owner.name)}
-          </AvatarFallback>
-        </Avatar>
+        <UserAvatar
+          name={owner.name}
+          image={owner.image}
+          avatarColor={owner.avatarColor}
+          size="sm"
+        />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-foreground">
             {owner.name}
@@ -64,14 +61,12 @@ export function SharedMemberRow({
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/40">
       <div className="flex min-w-0 items-center gap-2.5">
-        <Avatar size="sm">
-          <AvatarFallback
-            style={{ backgroundColor: share.user.avatarColor }}
-            className="text-[10px] font-semibold text-white"
-          >
-            {getInitials(share.user.name)}
-          </AvatarFallback>
-        </Avatar>
+        <UserAvatar
+          name={share.user.name}
+          image={share.user.image}
+          avatarColor={share.user.avatarColor}
+          size="sm"
+        />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-foreground">
             {share.user.name}

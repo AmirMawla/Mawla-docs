@@ -45,22 +45,31 @@ export function DashboardToolbar({
 }: DashboardToolbarProps) {
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <TabsList className="h-9 w-full justify-start overflow-x-auto sm:w-fit">
-        <TabsTrigger value="all" className="gap-1.5 px-3">
+      <TabsList className="h-auto w-full flex-wrap items-center justify-start gap-1.5 overflow-visible rounded-xl border border-border/75 bg-muted/65 p-1.5 sm:w-fit">
+        <TabsTrigger
+          value="all"
+          className="h-8 flex-none gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium data-active:bg-card data-active:text-foreground data-active:shadow-xs"
+        >
           <span>All</span>
-          <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+          <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px]">
             {counts.all}
           </Badge>
         </TabsTrigger>
-        <TabsTrigger value="owned" className="gap-1.5 px-3">
+        <TabsTrigger
+          value="owned"
+          className="h-8 flex-none gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium data-active:bg-card data-active:text-foreground data-active:shadow-xs"
+        >
           <span>Owned by me</span>
-          <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+          <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px]">
             {counts.owned}
           </Badge>
         </TabsTrigger>
-        <TabsTrigger value="shared" className="gap-1.5 px-3">
+        <TabsTrigger
+          value="shared"
+          className="h-8 flex-none gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium data-active:bg-card data-active:text-foreground data-active:shadow-xs"
+        >
           <span>Shared with me</span>
-          <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+          <Badge variant="secondary" className="h-4.5 px-1.5 text-[10px]">
             {counts.shared}
           </Badge>
         </TabsTrigger>

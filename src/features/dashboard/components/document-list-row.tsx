@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Users } from "lucide-react";
+import { FileText, Users } from "lucide-react";
 import type { DocumentListItemDTO, Role } from "@/domain/types";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import {
   Tooltip,
   TooltipContent,
@@ -14,7 +14,6 @@ import { RoleBadge } from "@/features/dashboard/components/role-badge";
 import {
   formatExactDate,
   formatRelativeTime,
-  getInitials,
 } from "@/lib/format/date";
 import { cn } from "@/lib/utils";
 
@@ -45,42 +44,45 @@ export function DocumentListRow({
     >
       <Link
         href={`/documents/${document.id}`}
-        className="min-w-0 flex-1 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-ring"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="truncate text-sm font-semibold text-foreground transition-colors duration-150 group-hover:text-primary">
-            {document.title}
-          </h3>
-          <RoleBadge role={document.role} />
-          {!isSharedWithMe && document.shareCount > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-              <Users className="size-3" />
-              Shared · {document.shareCount}
-            </span>
-          )}
-          {isSharedWithMe && (
-            <span className="text-[11px] font-medium text-muted-foreground">
-              Shared by {ownerFirstName}
-            </span>
-          )}
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
+          <FileText className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="truncate text-sm font-semibold text-foreground transition-colors duration-150 group-hover:text-primary">
+              {document.title}
+            </h3>
+            <RoleBadge role={document.role} />
+            {!isSharedWithMe && document.shareCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                <Users className="size-3" />
+                Shared · {document.shareCount}
+              </span>
+            )}
+            {isSharedWithMe && (
+              <span className="text-[11px] font-medium text-muted-foreground">
+                Shared by {ownerFirstName}
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {document.excerpt || (
+              <span className="italic opacity-75">No content yet</span>
+            )}
+          </p>
         </div>
-        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-          {document.excerpt || (
-            <span className="italic opacity-75">No content yet</span>
-          )}
-        </p>
       </Link>
 
       <div className="flex shrink-0 items-center gap-3">
         <div className="hidden items-center gap-2 md:flex">
-          <Avatar size="sm">
-            <AvatarFallback
-              style={{ backgroundColor: document.owner.avatarColor }}
-              className="text-[10px] font-semibold text-white"
-            >
-              {getInitials(document.owner.name)}
-            </AvatarFallback>
-          </Avatar>
+          <UserAvatar
+            name={document.owner.name}
+            image={document.owner.image}
+            avatarColor={document.owner.avatarColor}
+            size="sm"
+          />
           <span className="max-w-[110px] truncate text-xs text-muted-foreground">
             {document.owner.name}
           </span>

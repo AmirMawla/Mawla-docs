@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { AuthSessionProvider } from "@/components/auth-session-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -43,14 +44,16 @@ export default function RootLayout({
       >
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
-          enableSystem
+          defaultTheme="light"
+          enableSystem={false}
           disableTransitionOnChange
         >
-          <TooltipProvider delay={250}>
-            {children}
-            <Toaster richColors position="bottom-right" />
-          </TooltipProvider>
+          <AuthSessionProvider>
+            <TooltipProvider delay={250}>
+              {children}
+              <Toaster richColors position="bottom-right" />
+            </TooltipProvider>
+          </AuthSessionProvider>
         </ThemeProvider>
       </body>
     </html>
