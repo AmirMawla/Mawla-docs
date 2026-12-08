@@ -4,6 +4,10 @@ import {
   convertHtmlToMarkdown,
   sanitizeFilename,
 } from "@/features/export/utils/html-to-markdown";
+import {
+  buildDocumentPdf,
+  parseHtmlToPdfBlocks,
+} from "@/features/export/utils/html-to-pdf";
 
 describe("export utils", () => {
   it("converts rich HTML to Markdown preserving headings, B/I/U, lists, blockquotes, and hr", () => {
@@ -40,5 +44,33 @@ describe("export utils", () => {
     expect(sanitizeFilename("Q4 / Roadmap: 2026*")).toBe("Q4 Roadmap 2026");
     expect(sanitizeFilename("!!!")).toBe("document");
     expect(sanitizeFilename("a".repeat(120)).length).toBeLessThanOrEqual(80);
+  });
+
+  it("parses HTML into semantic PDF blocks and generates US Letter PDF binary", () => {
+    const html = [
+      "<h2>Milestones</h2>",
+      "<p>Ship <strong>PDF download</strong> with <em>Letter size</em> and <u>underline</u>.</p>",
+      "<ul><li><p>First bullet</p></li></ul>",
+      "<ol><li><p>First step</p></li></ol>",
+      "<blockquote><p>Architecture note</p></blockquote>",
+      "<hr>",
+    ].join("");
+
+    const blocks = parseHtmlToPdfBlocks(html, "Q4 Product Spec");
+    expect(blocks[0]).toEqual({
+      kind: "heading",
+      level: 1,
+      spans: [{ text: "Q4 Product Spec" }],
+    });
+    expect(blocks.some((b) => b.kind === "list-item" && !b.ordered)).toBe(true);
+    expect(blocks.some((b) => b.kind === "list-item" && b.ordered)).toBe(true);
+    expect(blocks.some((b) => b.kind === "blockquote")).toBe(true);
+    expect(blocks.some((b) => b.kind === "hr")).toBe(true);
+
+    const pdf = buildDocumentPdf(html, "Q4 Product Spec");
+    expect(pdf.internal.pageSize.getWidth()).toBeCloseTo(612, 1);
+    expect(pdf.internal.pageSize.getHeight()).toBeCloseTo(792, 1);
+    const bytes = pdf.output("arraybuffer");
+    expect(bytes.byteLength).toBeGreaterThan(500);
   });
 });

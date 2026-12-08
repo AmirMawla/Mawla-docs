@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileDown, Printer } from "lucide-react";
+import { Download, FileDown, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,41 +9,32 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  downloadMarkdownFile,
-  sanitizeFilename,
-} from "@/features/export/utils/html-to-markdown";
+import { downloadMarkdownFile } from "@/features/export/utils/html-to-markdown";
+import { downloadPdfFile } from "@/features/export/utils/html-to-pdf";
 
 interface ExportMenuProps {
   title: string;
   getHtml: () => string;
 }
 
-export function triggerPdfPrintExport(title: string) {
-  const previousTitle = document.title;
-  const pdfTitle = sanitizeFilename(title);
-
-  const applyTitle = () => {
-    document.title = pdfTitle;
-  };
-
-  const restoreTitle = () => {
-    document.title = previousTitle;
-    window.removeEventListener("beforeprint", applyTitle);
-    window.removeEventListener("afterprint", restoreTitle);
-  };
-
-  window.addEventListener("beforeprint", applyTitle);
-  window.addEventListener("afterprint", restoreTitle);
-  applyTitle();
-  toast.info("Choose 'Save as PDF' in the print dialog");
-  window.print();
+export function triggerPdfDownload(title: string, html: string) {
+  try {
+    const filename = downloadPdfFile(html, title);
+    toast.success(`Downloaded ${filename}`);
+  } catch (err) {
+    console.error("[ExportMenu] PDF generation failed:", err);
+    toast.error("Failed to generate PDF file");
+  }
 }
 
 export function ExportMenu({ title, getHtml }: ExportMenuProps) {
   function handleMarkdownDownload() {
     const filename = downloadMarkdownFile(getHtml(), title);
     toast.success(`Downloaded ${filename}`);
+  }
+
+  function handlePdfDownload() {
+    triggerPdfDownload(title, getHtml());
   }
 
   return (
@@ -71,11 +62,11 @@ export function ExportMenu({ title, getHtml }: ExportMenuProps) {
           Download as Markdown (.md)
         </DropdownMenuItem>
         <DropdownMenuItem
-          onClick={() => triggerPdfPrintExport(title)}
+          onClick={handlePdfDownload}
           className="cursor-pointer gap-2"
         >
-          <Printer className="size-3.5 text-muted-foreground" />
-          Download as PDF
+          <FileText className="size-3.5 text-muted-foreground" />
+          Download as PDF (.pdf)
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

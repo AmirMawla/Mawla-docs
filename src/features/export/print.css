@@ -1,5 +1,6 @@
 @page {
-  margin: 18mm 16mm;
+  size: letter;
+  margin: 1in;
 }
 
 @media print {
@@ -55,6 +56,15 @@
   .ajaia-editor {
     color: #111827 !important;
     min-height: 0 !important;
+  }
+
+  .ajaia-page-sheet {
+    padding: 0 !important;
+  }
+
+  .ajaia-page-break-gap,
+  .ajaia-page-end-spacer {
+    display: none !important;
   }
 
   .ajaia-editor h1,
