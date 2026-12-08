@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FilePlus2, Loader2, Upload } from "lucide-react";
-import type { DocumentListItemDTO, UserDTO } from "@/domain/types";
+import { useSession } from "next-auth/react";
+import type { DocumentListItemDTO } from "@/domain/types";
 import { AppNavbar } from "@/components/layout/app-navbar";
 import { Button } from "@/components/ui/button";
 import { Tabs } from "@/components/ui/tabs";
@@ -13,7 +14,6 @@ import {
   type ViewMode,
 } from "@/features/dashboard/components/dashboard-toolbar";
 import { DeleteDocumentDialog } from "@/features/dashboard/components/delete-document-dialog";
-import { DemoGuideDialog } from "@/features/dashboard/components/demo-guide-dialog";
 import { DocumentCard } from "@/features/dashboard/components/document-card";
 import { DocumentListRow } from "@/features/dashboard/components/document-list-row";
 import { DocumentSkeletons } from "@/features/dashboard/components/document-skeletons";
@@ -26,16 +26,14 @@ import {
   sortDocuments,
   type DocumentSortOption,
 } from "@/features/dashboard/utils/document-helpers";
-import { ApiClientError, usersApi } from "@/lib/api-client";
 
 const VIEW_STORAGE_KEY = "ajaia_dashboard_view";
 
 export function DashboardView() {
   const router = useRouter();
-  const [users, setUsers] = useState<UserDTO[]>([]);
-  const [currentUser, setCurrentUser] = useState<UserDTO | null>(null);
-  const [isLoadingUsers, setIsLoadingUsers] = useState(true);
-  const [usersError, setUsersError] = useState<string | null>(null);
+  const { data: session, status: sessionStatus } = useSession();
+  const currentUserId = session?.user?.id ?? null;
+  const isLoadingSession = sessionStatus === "loading";
 
   const [activeTab, setActiveTab] = useState<DashboardTab>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -62,28 +60,6 @@ export function DashboardView() {
     }
   }, []);
 
-  const loadUsers = useCallback(async () => {
-    setIsLoadingUsers(true);
-    setUsersError(null);
-    try {
-      const data = await usersApi.list();
-      setUsers(data.users);
-      setCurrentUser(data.currentUser);
-    } catch (err) {
-      const message =
-        err instanceof ApiClientError
-          ? err.message
-          : "Unable to load workspace users.";
-      setUsersError(message);
-    } finally {
-      setIsLoadingUsers(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadUsers();
-  }, [loadUsers]);
-
   const {
     owned,
     shared,
@@ -94,7 +70,7 @@ export function DashboardView() {
     renameDocument,
     deleteDocument,
     prependOwnedDocument,
-  } = useDocuments(currentUser?.id ?? null);
+  } = useDocuments(currentUserId);
 
   function handleViewModeChange(nextMode: ViewMode) {
     setViewMode(nextMode);
@@ -127,21 +103,14 @@ export function DashboardView() {
     return sortDocuments(filtered, sortBy);
   }, [baseDocuments, searchQuery, sortBy]);
 
-  const firstName = currentUser?.name.split(" ")[0] ?? "there";
+  const firstName = session?.user?.name?.split(" ")[0] ?? "there";
 
   return (
     <div className="min-h-screen bg-background">
-      <AppNavbar
-        users={users}
-        currentUser={currentUser}
-        isLoadingUsers={isLoadingUsers}
-        onUserSwitched={(nextUser) => setCurrentUser(nextUser)}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-      />
+      <AppNavbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
-        <section className="flex flex-col justify-between gap-4 pb-6 sm:flex-row sm:items-end">
+        <section className="mb-7 flex flex-col justify-between gap-4 rounded-2xl border border-border/75 bg-card/85 px-5 py-5 shadow-2xs backdrop-blur-xs sm:flex-row sm:items-center sm:px-6">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
               Welcome back, {firstName}
@@ -153,16 +122,11 @@ export function DashboardView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <DemoGuideDialog
-              users={users}
-              currentUser={currentUser}
-              onUserSwitched={(nextUser) => setCurrentUser(nextUser)}
-            />
             <Button
               type="button"
               variant="outline"
               onClick={() => setIsImportOpen(true)}
-              className="gap-1.5"
+              className="h-9 gap-1.5 px-3.5"
             >
               <Upload className="size-4" />
               Import file
@@ -171,7 +135,7 @@ export function DashboardView() {
               type="button"
               disabled={isCreating}
               onClick={handleCreate}
-              className="gap-1.5"
+              className="h-9 gap-1.5 px-4 shadow-xs"
             >
               {isCreating ? (
                 <>
@@ -207,13 +171,13 @@ export function DashboardView() {
             onViewModeChange={handleViewModeChange}
           />
 
-          {usersError || error ? (
+          {error ? (
             <EmptyState
               variant="error"
-              errorMessage={usersError ?? error}
-              onRetry={usersError ? loadUsers : refresh}
+              errorMessage={error}
+              onRetry={refresh}
             />
-          ) : isLoading || isLoadingUsers ? (
+          ) : isLoading || isLoadingSession ? (
             <DocumentSkeletons viewMode={viewMode} />
           ) : visibleDocuments.length === 0 ? (
             <EmptyState

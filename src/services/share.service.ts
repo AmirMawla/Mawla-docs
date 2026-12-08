@@ -1,15 +1,17 @@
 import { NotFoundError, ValidationError } from "@/domain/errors/app.errors";
 import { assertCanManageShares } from "@/domain/policies/document.policy";
-import type { ShareDTO, ShareRole } from "@/domain/types";
 import type { IDocumentRepository } from "@/domain/repositories/document.repository.interface";
 import type { IShareRepository } from "@/domain/repositories/share.repository.interface";
 import type { IUserRepository } from "@/domain/repositories/user.repository.interface";
+import type { IEmailQueuePublisher } from "@/domain/services/email-queue.interface";
+import type { ShareDTO, ShareRole } from "@/domain/types";
 
 export class ShareService {
   constructor(
     private readonly documentRepo: IDocumentRepository,
     private readonly shareRepo: IShareRepository,
-    private readonly userRepo: IUserRepository
+    private readonly userRepo: IUserRepository,
+    private readonly emailQueue?: IEmailQueuePublisher
   ) {}
 
   private async assertOwner(
@@ -56,6 +58,34 @@ export class ShareService {
       userId: targetUser.id,
       role: input.role,
     });
+
+    if (this.emailQueue?.publishDocumentSharedEmail) {
+      const [doc, owner] = await Promise.all([
+        this.documentRepo.findById(input.documentId),
+        this.userRepo.findById(input.ownerId),
+      ]);
+
+      if (doc && owner) {
+        const baseUrl = (
+          process.env.FRONTEND_URL?.trim() ||
+          process.env.NEXTAUTH_URL?.trim() ||
+          "http://localhost:3000"
+        ).replace(/\/$/, "");
+
+        this.emailQueue
+          .publishDocumentSharedEmail({
+            to: targetUser.email,
+            recipientName: targetUser.name,
+            sharedByName: owner.name,
+            documentTitle: doc.title,
+            documentUrl: `${baseUrl}/documents/${doc.id}`,
+            role: input.role,
+          })
+          .catch((err) => {
+            console.error("[ShareService] Failed to queue share email:", err);
+          });
+      }
+    }
 
     return this.shareRepo.findByDocumentId(input.documentId);
   }

@@ -1,49 +1,23 @@
-import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
+import { auth } from "@/auth";
+import { UnauthorizedError } from "@/domain/errors/app.errors";
 import type { UserDTO } from "@/domain/types";
 import { userService } from "@/lib/container";
 
-export const USER_COOKIE_NAME = "ajaia_user_id";
-
-function parseCookieHeader(
-  cookieHeader: string | null,
-  name: string
-): string | null {
-  if (!cookieHeader) return null;
-  const pairs = cookieHeader.split(";");
-  for (const pair of pairs) {
-    const [rawKey, ...rest] = pair.trim().split("=");
-    if (rawKey === name) {
-      return decodeURIComponent(rest.join("="));
-    }
-  }
-  return null;
-}
-
 export async function getCurrentUser(
-  request?: NextRequest | Request
+  _request?: NextRequest | Request
 ): Promise<UserDTO> {
-  let requestedUserId: string | null = null;
+  void _request;
+  const session = await auth();
+  const userId = session?.user?.id;
 
-  if (request) {
-    const headerUserId = request.headers.get("x-user-id")?.trim();
-    if (headerUserId) {
-      requestedUserId = headerUserId;
-    } else if (
-      "cookies" in request &&
-      typeof request.cookies?.get === "function"
-    ) {
-      requestedUserId = request.cookies.get(USER_COOKIE_NAME)?.value ?? null;
-    } else {
-      requestedUserId = parseCookieHeader(
-        request.headers.get("cookie"),
-        USER_COOKIE_NAME
-      );
-    }
-  } else {
-    const cookieStore = await cookies();
-    requestedUserId = cookieStore.get(USER_COOKIE_NAME)?.value ?? null;
+  if (!userId) {
+    throw new UnauthorizedError("Authentication required");
   }
 
-  return userService.resolveActiveUser(requestedUserId);
+  try {
+    return await userService.getByIdOrThrow(userId);
+  } catch {
+    throw new UnauthorizedError("Authentication required");
+  }
 }
