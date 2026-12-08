@@ -1,4 +1,5 @@
 import "dotenv/config";
+import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, Role } from "./generated/client/client";
 
@@ -69,35 +70,66 @@ const SCRATCHPAD_HTML = `
 </ol>
 `.trim();
 
+async function upsertSeedUser(input: {
+  email: string;
+  name: string;
+  avatarColor: string;
+  defaultImage: string;
+  passwordHash: string;
+}) {
+  const existing = await prisma.user.findUnique({
+    where: { email: input.email },
+    select: { id: true, image: true, imageFileId: true },
+  });
+
+  if (existing) {
+    return prisma.user.update({
+      where: { id: existing.id },
+      data: {
+        name: input.name,
+        avatarColor: input.avatarColor,
+        passwordHash: input.passwordHash,
+        image: existing.image ?? input.defaultImage,
+      },
+    });
+  }
+
+  return prisma.user.create({
+    data: {
+      email: input.email,
+      name: input.name,
+      avatarColor: input.avatarColor,
+      image: input.defaultImage,
+      passwordHash: input.passwordHash,
+    },
+  });
+}
+
 async function main() {
-  const amir = await prisma.user.upsert({
-    where: { email: "amir@ajaia.ai" },
-    update: { name: "Amir Abdelmawla", avatarColor: "#2563eb" },
-    create: {
-      email: "amir@ajaia.ai",
-      name: "Amir Abdelmawla",
-      avatarColor: "#2563eb",
-    },
+  const defaultPasswordHash = await bcrypt.hash("AjaiaDocs123!", 12);
+
+  const amir = await upsertSeedUser({
+    email: "amir@ajaia.ai",
+    name: "Amir Abdelmawla",
+    avatarColor: "#0f766e",
+    defaultImage: "/avatars/amir.svg",
+    passwordHash: defaultPasswordHash,
   });
 
-  const sara = await prisma.user.upsert({
-    where: { email: "sara@ajaia.ai" },
-    update: { name: "Sara Hassan", avatarColor: "#16a34a" },
-    create: {
-      email: "sara@ajaia.ai",
-      name: "Sara Hassan",
-      avatarColor: "#16a34a",
-    },
+  const sara = await upsertSeedUser({
+    email: "sara@ajaia.ai",
+    name: "Sara Hassan",
+    avatarColor: "#059669",
+    defaultImage: "/avatars/sara.svg",
+    passwordHash: defaultPasswordHash,
   });
 
-  const omar = await prisma.user.upsert({
-    where: { email: "omar@ajaia.ai" },
-    update: { name: "Omar Khaled", avatarColor: "#9333ea" },
-    create: {
-      email: "omar@ajaia.ai",
-      name: "Omar Khaled",
-      avatarColor: "#9333ea",
-    },
+  const omar = await upsertSeedUser({
+    email: "omar@ajaia.ai",
+    name: "Omar Khaled",
+    avatarColor: "#d97706",
+    defaultImage: "/avatars/omar.svg",
+    passwordHash: defaultPasswordHash,
   });
 
   const roadmapDoc = await prisma.document.upsert({

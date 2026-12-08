@@ -6,6 +6,42 @@ export interface UserDTO {
   name: string;
   email: string;
   avatarColor: string;
+  image?: string | null;
+}
+
+export interface AuthUserDTO extends UserDTO {
+  passwordHash: string | null;
+  emailVerified: Date | null;
+  imageFileId?: string | null;
+}
+
+export interface UserProfileDTO {
+  id: string;
+  name: string;
+  email: string;
+  avatarColor: string;
+  image: string | null;
+  imageFileId: string | null;
+  hasPassword: boolean;
+  createdAt: Date;
+}
+
+export interface DocumentImageDTO {
+  id: string;
+  documentId: string;
+  url: string;
+  fileId: string;
+  thumbnailUrl: string;
+  createdById: string;
+  createdAt: Date;
+}
+
+export interface PasswordResetTokenDTO {
+  id: string;
+  email: string;
+  token: string;
+  expires: Date;
+  createdAt: Date;
 }
 
 export interface DocumentDTO {

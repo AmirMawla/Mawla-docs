@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <circle cx="64" cy="64" r="64" fill="url(#omar-bg)" />
+  <defs>
+    <linearGradient id="omar-bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D97706" />
+      <stop offset="100%" stop-color="#B45309" />
+    </linearGradient>
+  </defs>
+  <!-- Shoulders -->
+  <path d="M22 126C24 98 42 86 64 86C86 86 104 98 106 126H22Z" fill="#1E293B" />
+  <path d="M51 87C55 96 73 96 77 87" stroke="#99F6E4" stroke-width="3" stroke-linecap="round" />
+  <!-- Neck & Face -->
+  <rect x="55" y="71" width="18" height="19" rx="9" fill="#DDA684" />
+  <path d="M40 53C40 37 50 28 64 28C78 28 88 37 88 53C88 68 78 79 64 79C50 79 40 68 40 53Z" fill="#E9B898" />
+  <!-- Hair & Glasses -->
+  <path d="M39 48C40 31 51 22 65 22C79 22 88 31 89 48C84 39 76 34 64 34C52 34 44 39 39 48Z" fill="#0F172A" />
+  <rect x="46" y="48" width="15" height="11" rx="4" stroke="#1E293B" stroke-width="2.2" fill="#FFFFFF" fill-opacity="0.16" />
+  <rect x="67" y="48" width="15" height="11" rx="4" stroke="#1E293B" stroke-width="2.2" fill="#FFFFFF" fill-opacity="0.16" />
+  <path d="M61 53H67" stroke="#1E293B" stroke-width="2" />
+  <circle cx="53.5" cy="53.5" r="2.2" fill="#0F172A" />
+  <circle cx="74.5" cy="53.5" r="2.2" fill="#0F172A" />
+  <path d="M57 65C60 67.5 68 67.5 71 65" stroke="#8C4F3A" stroke-width="2.4" stroke-linecap="round" />
+</svg>
+
