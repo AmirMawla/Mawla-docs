@@ -1,38 +1,64 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { type Editor, useEditorState } from "@tiptap/react";
 import {
   Bold,
+  ImagePlus,
   Italic,
   List,
   ListOrdered,
+  Loader2,
   Minus,
   Quote,
   Redo2,
   Underline,
   Undo2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Separator } from "@/components/ui/separator";
 import {
   HeadingSelect,
   type TextStyleValue,
 } from "@/features/editor/components/heading-select";
 import { ToolbarButton } from "@/features/editor/components/toolbar-button";
+import { ApiClientError, mediaApi } from "@/lib/api-client";
 
 interface EditorToolbarProps {
   editor: Editor | null;
+  documentId: string;
   canEdit: boolean;
 }
 
-export function EditorToolbar({ editor, canEdit }: EditorToolbarProps) {
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+export function EditorToolbar({
+  editor,
+  documentId,
+  canEdit,
+}: EditorToolbarProps) {
   if (!editor || !canEdit) {
     return null;
   }
 
-  return <EditorToolbarInner editor={editor} />;
+  return <EditorToolbarInner editor={editor} documentId={documentId} />;
 }
 
-function EditorToolbarInner({ editor }: { editor: Editor }) {
+function EditorToolbarInner({
+  editor,
+  documentId,
+}: {
+  editor: Editor;
+  documentId: string;
+}) {
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => {
@@ -55,8 +81,42 @@ function EditorToolbarInner({ editor }: { editor: Editor }) {
     },
   });
 
+  async function handleImagePicked(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || isUploadingImage) return;
+
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      toast.error("Invalid file type. Only JPG, PNG, and WebP images are allowed.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error("Document image exceeds maximum allowed size of 5MB.");
+      return;
+    }
+
+    setIsUploadingImage(true);
+    try {
+      const { image } = await mediaApi.uploadDocumentImage(documentId, file);
+      editor
+        .chain()
+        .focus()
+        .setImage({ src: image.url, alt: file.name })
+        .run();
+      toast.success("Image inserted into document");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiClientError
+          ? err.message
+          : "Failed to upload image"
+      );
+    } finally {
+      setIsUploadingImage(false);
+    }
+  }
+
   return (
-    <div className="sticky top-14 z-30 border-b border-border/70 bg-background/90 backdrop-blur-md">
+    <div className="sticky top-16 z-30 border-b border-border/70 bg-background/90 backdrop-blur-md">
       <div
         role="toolbar"
         aria-label="Formatting toolbar"
@@ -132,6 +192,20 @@ function EditorToolbarInner({ editor }: { editor: Editor }) {
           label="Horizontal rule"
           icon={Minus}
           onClick={() => editor.chain().focus().setHorizontalRule().run()}
+        />
+
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(e) => void handleImagePicked(e)}
+        />
+        <ToolbarButton
+          label={isUploadingImage ? "Uploading image..." : "Insert image"}
+          icon={isUploadingImage ? Loader2 : ImagePlus}
+          disabled={isUploadingImage}
+          onClick={() => imageInputRef.current?.click()}
         />
       </div>
     </div>

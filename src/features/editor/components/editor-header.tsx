@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, Save } from "lucide-react";
+import { ChevronLeft, Loader2, Pencil, Save } from "lucide-react";
 import { toast } from "sonner";
 import type { PresenceDTO, Role, ShareDTO, UserDTO } from "@/domain/types";
+import type { LivePresenceCollaborator } from "@/features/collaboration";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { RoleBadge } from "@/components/shared/role-badge";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,7 +17,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { UserSwitcher } from "@/features/dashboard";
+import { UserMenu } from "@/features/auth";
 import { EditorHeaderActions } from "@/features/editor/components/editor-header-actions";
 import { SaveStatusIndicator } from "@/features/editor/components/save-status-indicator";
 import type { SaveStatus } from "@/features/editor/hooks/use-document-autosave";
@@ -30,16 +33,13 @@ interface EditorHeaderProps {
   role: Role;
   canEdit: boolean;
   saveStatus: SaveStatus;
-  users: UserDTO[];
-  currentUser: UserDTO | null;
-  isLoadingUsers: boolean;
-  collaborators: PresenceDTO[];
+  currentUserId: string | null;
+  collaborators: (PresenceDTO | LivePresenceCollaborator)[];
   openCommentsCount: number;
   isCommentsOpen: boolean;
   onToggleComments: () => void;
   onOpenHistory: () => void;
   getHtml: () => string;
-  onUserSwitched: (user: UserDTO) => Promise<void>;
   onSharesChanged: (shares: ShareDTO[]) => void;
   onSaveTitle: (title: string) => Promise<boolean>;
   onManualSave: () => Promise<void>;
@@ -54,16 +54,13 @@ export function EditorHeader({
   role,
   canEdit,
   saveStatus,
-  users,
-  currentUser,
-  isLoadingUsers,
+  currentUserId,
   collaborators,
   openCommentsCount,
   isCommentsOpen,
   onToggleComments,
   onOpenHistory,
   getHtml,
-  onUserSwitched,
   onSharesChanged,
   onSaveTitle,
   onManualSave,
@@ -114,117 +111,134 @@ export function EditorHeader({
       : `Shared by ${ownerFirstName}`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+    <header className="sticky top-0 z-40 border-b border-border/75 bg-background/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  render={<Link href="/" />}
-                  aria-label="Back to dashboard"
-                  className="size-10 shrink-0 text-muted-foreground hover:text-foreground sm:size-7"
+                <Link
+                  href="/"
+                  aria-label="Back to documents"
+                  className="group/home inline-flex shrink-0 items-center gap-1 rounded-xl border border-border/70 bg-card/90 p-1 pr-2 shadow-2xs transition-all duration-150 hover:border-primary/40 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring"
                 />
               }
             >
-              <ArrowLeft className="size-4" />
+              <BrandMark size="sm" />
+              <ChevronLeft className="size-3.5 text-muted-foreground transition-transform duration-150 group-hover/home:-translate-x-0.5 group-hover/home:text-foreground" />
             </TooltipTrigger>
-            <TooltipContent>Back to dashboard</TooltipContent>
+            <TooltipContent>All documents</TooltipContent>
           </Tooltip>
 
-          <div className="min-w-0 flex-1">
-            {canEdit && isEditingTitle ? (
-              <Input
-                ref={titleInputRef}
-                value={draftTitle}
-                maxLength={120}
-                aria-label="Edit document title"
-                onChange={(e) => setDraftTitle(e.target.value)}
-                onBlur={() => void commitTitle()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    void commitTitle();
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    setDraftTitle(title);
-                    setIsEditingTitle(false);
-                  }
-                }}
-                className="h-7 max-w-xs px-2 text-sm font-semibold"
-              />
-            ) : canEdit ? (
-              <button
-                type="button"
-                onClick={() => setIsEditingTitle(true)}
-                title="Click to rename document"
-                className="max-w-full truncate rounded px-1.5 py-0.5 text-left text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {title}
-              </button>
-            ) : (
-              <span className="block max-w-full truncate px-1.5 py-0.5 text-sm font-semibold text-foreground">
-                {title}
-              </span>
-            )}
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center gap-2">
+              {canEdit && isEditingTitle ? (
+                <Input
+                  ref={titleInputRef}
+                  value={draftTitle}
+                  maxLength={120}
+                  aria-label="Edit document title"
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  onBlur={() => void commitTitle()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void commitTitle();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      setDraftTitle(title);
+                      setIsEditingTitle(false);
+                    }
+                  }}
+                  className="h-7 max-w-sm px-2 text-[15px] font-semibold"
+                />
+              ) : canEdit ? (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingTitle(true)}
+                  title="Click to rename document"
+                  className="group/title inline-flex max-w-full items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left text-[15px] font-semibold tracking-tight text-foreground transition-colors duration-150 hover:bg-muted/75 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span className="truncate">{title}</span>
+                  <Pencil className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/title:opacity-100" />
+                </button>
+              ) : (
+                <span className="block max-w-full truncate px-1.5 py-0.5 text-[15px] font-semibold tracking-tight text-foreground">
+                  {title}
+                </span>
+              )}
+
+              {canEdit && (
+                <div className="hidden items-center md:flex">
+                  <SaveStatusIndicator
+                    status={saveStatus}
+                    onRetry={() => void onRetrySave()}
+                  />
+                </div>
+              )}
+            </div>
 
             <div className="flex items-center gap-2 px-1.5 text-[11px] text-muted-foreground">
               <RoleBadge role={role} className="h-4 px-1.5 text-[10px]" />
-              <span className="hidden truncate sm:inline">{attribution}</span>
+              <span className="hidden items-center gap-1.5 truncate sm:inline-flex">
+                <UserAvatar
+                  name={owner.name}
+                  image={owner.image}
+                  avatarColor={owner.avatarColor}
+                  size="sm"
+                  className="size-3.5"
+                />
+                <span>{attribution}</span>
+              </span>
             </div>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-          {canEdit && (
-            <>
-              <SaveStatusIndicator
-                status={saveStatus}
-                onRetry={() => void onRetrySave()}
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={saveStatus === "saving"}
-                onClick={() => void onManualSave()}
-                className="h-8 gap-1.5 px-2.5 text-xs"
-              >
-                {saveStatus === "saving" ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Save className="size-3.5" />
-                )}
-                <span className="hidden sm:inline">Save</span>
-              </Button>
-            </>
-          )}
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="flex items-center gap-1 rounded-xl border border-border/75 bg-muted/45 p-1 shadow-2xs">
+            {canEdit && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={saveStatus === "saving"}
+                      onClick={() => void onManualSave()}
+                      className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium hover:bg-card"
+                    />
+                  }
+                >
+                  {saveStatus === "saving" ? (
+                    <Loader2 className="size-3.5 animate-spin text-primary" />
+                  ) : (
+                    <Save className="size-3.5 text-primary" />
+                  )}
+                  <span className="hidden lg:inline">Save version</span>
+                </TooltipTrigger>
+              </Tooltip>
+            )}
 
-          <EditorHeaderActions
-            documentId={documentId}
-            documentTitle={title}
-            effectiveRole={role}
-            owner={owner}
-            shares={shares}
-            users={users}
-            currentUserId={currentUser?.id ?? null}
-            collaborators={collaborators}
-            openCommentsCount={openCommentsCount}
-            isCommentsOpen={isCommentsOpen}
-            onToggleComments={onToggleComments}
-            onOpenHistory={onOpenHistory}
-            getHtml={getHtml}
-            onSharesChanged={onSharesChanged}
-          />
+            <EditorHeaderActions
+              documentId={documentId}
+              documentTitle={title}
+              effectiveRole={role}
+              owner={owner}
+              shares={shares}
+              currentUserId={currentUserId}
+              collaborators={collaborators}
+              openCommentsCount={openCommentsCount}
+              isCommentsOpen={isCommentsOpen}
+              onToggleComments={onToggleComments}
+              onOpenHistory={onOpenHistory}
+              getHtml={getHtml}
+              onSharesChanged={onSharesChanged}
+            />
+          </div>
+
           <ThemeToggle />
-          <UserSwitcher
-            users={users}
-            currentUser={currentUser}
-            isLoading={isLoadingUsers}
-            onUserSwitched={onUserSwitched}
-          />
+          <UserMenu />
         </div>
       </div>
     </header>

@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, FileX2, Lock } from "lucide-react";
-import type { UserDTO } from "@/domain/types";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
-import { UserSwitcher } from "@/features/dashboard";
+import { UserMenu } from "@/features/auth";
 
 export function EditorLoadingSkeleton() {
   return (
-    <div className="min-h-screen bg-muted/30 dark:bg-background">
+    <div className="min-h-screen bg-[var(--doc-canvas)]">
       <div className="h-14 border-b border-border/80 bg-background/90 px-4 sm:px-6">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between">
           <div className="flex items-center gap-3">
@@ -26,8 +25,8 @@ export function EditorLoadingSkeleton() {
         </div>
       </div>
 
-      <div className="px-4 py-8 sm:px-6 sm:py-10">
-        <div className="mx-auto min-h-[60vh] max-w-[760px] space-y-4 rounded-xl border border-border/80 bg-card px-6 py-10 sm:px-10">
+      <div className="px-4 py-8 sm:px-8 sm:py-10">
+        <div className="mx-auto min-h-[1056px] max-w-[816px] space-y-4 rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] px-6 py-8 shadow-[var(--doc-paper-shadow)] sm:px-14 sm:py-12 lg:px-[96px] lg:py-[96px]">
           <div className="h-8 w-2/3 animate-pulse rounded bg-muted" />
           <div className="h-4 w-full animate-pulse rounded bg-muted/70" />
           <div className="h-4 w-5/6 animate-pulse rounded bg-muted/70" />
@@ -41,20 +40,12 @@ export function EditorLoadingSkeleton() {
 interface EditorErrorScreenProps {
   variant: "not-found" | "forbidden" | "error";
   message?: string | null;
-  users: UserDTO[];
-  currentUser: UserDTO | null;
-  isLoadingUsers: boolean;
-  onUserSwitched: (user: UserDTO) => Promise<void>;
   onRetry?: () => void;
 }
 
 export function EditorErrorScreen({
   variant,
   message,
-  users,
-  currentUser,
-  isLoadingUsers,
-  onUserSwitched,
   onRetry,
 }: EditorErrorScreenProps) {
   const config =
@@ -73,7 +64,7 @@ export function EditorErrorScreen({
             title: "You don't have access",
             description:
               message ||
-              "Ask the document owner to share it with you, or switch to another demo account above.",
+              "Ask the document owner to share this document with your email address.",
             iconClass:
               "bg-amber-500/10 text-amber-600 dark:text-amber-400",
           }
@@ -102,12 +93,7 @@ export function EditorErrorScreen({
           </Button>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <UserSwitcher
-              users={users}
-              currentUser={currentUser}
-              isLoading={isLoadingUsers}
-              onUserSwitched={onUserSwitched}
-            />
+            <UserMenu />
           </div>
         </div>
       </header>

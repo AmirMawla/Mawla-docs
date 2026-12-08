@@ -2,13 +2,14 @@
 
 import {
   FileDown,
+  FileText,
   History,
   MessageSquare,
   MoreHorizontal,
-  Printer,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { PresenceDTO, Role, ShareDTO, UserDTO } from "@/domain/types";
+import type { LivePresenceCollaborator } from "@/features/collaboration";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,7 +28,7 @@ import { PresenceAvatars } from "@/features/collaboration";
 import {
   downloadMarkdownFile,
   ExportMenu,
-  triggerPdfPrintExport,
+  triggerPdfDownload,
 } from "@/features/export";
 import { ShareControl } from "@/features/sharing";
 import { cn } from "@/lib/utils";
@@ -38,9 +39,8 @@ interface EditorHeaderActionsProps {
   effectiveRole: Role;
   owner: UserDTO;
   shares: ShareDTO[];
-  users: UserDTO[];
   currentUserId: string | null;
-  collaborators: PresenceDTO[];
+  collaborators: (PresenceDTO | LivePresenceCollaborator)[];
   openCommentsCount: number;
   isCommentsOpen: boolean;
   onToggleComments: () => void;
@@ -60,7 +60,6 @@ export function EditorHeaderActions({
   effectiveRole,
   owner,
   shares,
-  users,
   currentUserId,
   collaborators,
   openCommentsCount,
@@ -175,11 +174,11 @@ export function EditorHeaderActions({
               Download as Markdown (.md)
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={() => triggerPdfPrintExport(documentTitle)}
+              onClick={() => triggerPdfDownload(documentTitle, getHtml())}
               className="cursor-pointer gap-2"
             >
-              <Printer className="size-3.5 text-muted-foreground" />
-              Download as PDF
+              <FileText className="size-3.5 text-muted-foreground" />
+              Download as PDF (.pdf)
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -191,7 +190,6 @@ export function EditorHeaderActions({
         effectiveRole={effectiveRole}
         owner={owner}
         initialShares={shares}
-        users={users}
         onSharesChanged={onSharesChanged}
       />
     </div>
