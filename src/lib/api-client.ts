@@ -2,12 +2,14 @@ import type {
   CommentDTO,
   DocumentDetailDTO,
   DocumentDTO,
+  DocumentImageDTO,
   DocumentListItemDTO,
   PresenceHeartbeatDTO,
   Role,
   ShareDTO,
   ShareRole,
   UserDTO,
+  UserProfileDTO,
   VersionDTO,
   VersionSummaryDTO,
 } from "@/domain/types";
@@ -53,15 +55,30 @@ async function requestJson<T>(
   return data as T;
 }
 
-export const usersApi = {
-  list: () =>
-    requestJson<{ users: UserDTO[]; currentUser: UserDTO }>("/api/users"),
-
-  switchSession: (userId: string) =>
-    requestJson<{ currentUser: UserDTO }>("/api/session", {
+export const authApi = {
+  register: (input: { name: string; email: string; password: string }) =>
+    requestJson<{ user: UserDTO }>("/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify(input),
     }),
+
+  forgotPassword: (email: string) =>
+    requestJson<{ success: boolean; message: string }>(
+      "/api/auth/forgot-password",
+      {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      }
+    ),
+
+  resetPassword: (input: { token: string; password: string }) =>
+    requestJson<{ success: boolean; message: string }>(
+      "/api/auth/reset-password",
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+      }
+    ),
 };
 
 export const documentsApi = {
@@ -202,5 +219,76 @@ export const presenceApi = {
         method: "POST",
         signal,
       }
+    ),
+};
+
+export const usersApi = {
+  search: (query: string, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ q: query, limit: "10" });
+    return requestJson<{ users: UserDTO[] }>(
+      `/api/users/search?${params.toString()}`,
+      { signal }
+    );
+  },
+};
+
+export const profileApi = {
+  get: () => requestJson<{ profile: UserProfileDTO }>("/api/profile"),
+
+  update: (input: { name: string }) =>
+    requestJson<{ user: UserDTO }>("/api/profile", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+
+  changePassword: (input: { currentPassword?: string; newPassword: string }) =>
+    requestJson<{ success: boolean; message: string }>(
+      "/api/profile/password",
+      {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }
+    ),
+
+  uploadPicture: (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return requestJson<{
+      user: UserDTO;
+      profilePicture: { url: string; thumbnailUrl: string; fileId: string };
+    }>("/api/profile/picture", {
+      method: "POST",
+      body: formData,
+    });
+  },
+
+  deletePicture: () =>
+    requestJson<{ user: UserDTO }>("/api/profile/picture", {
+      method: "DELETE",
+    }),
+};
+
+export const mediaApi = {
+  listDocumentImages: (documentId: string) =>
+    requestJson<{ images: DocumentImageDTO[] }>(
+      `/api/documents/${documentId}/images`
+    ),
+
+  uploadDocumentImage: (documentId: string, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return requestJson<{ image: DocumentImageDTO }>(
+      `/api/documents/${documentId}/images`,
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
+  },
+
+  deleteDocumentImage: (documentId: string, fileId: string) =>
+    requestJson<{ deleted: boolean; fileId: string }>(
+      `/api/documents/${documentId}/images/${encodeURIComponent(fileId)}`,
+      { method: "DELETE" }
     ),
 };

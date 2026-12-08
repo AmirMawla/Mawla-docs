@@ -27,7 +27,7 @@ interface ShareControlProps {
   effectiveRole: Role;
   owner: UserDTO;
   initialShares: ShareDTO[];
-  users: UserDTO[];
+  users?: UserDTO[];
   onSharesChanged?: (shares: ShareDTO[]) => void;
 }
 
@@ -37,7 +37,7 @@ export function ShareControl({
   effectiveRole,
   owner,
   initialShares,
-  users,
+  users = [],
   onSharesChanged,
 }: ShareControlProps) {
   const [open, setOpen] = useState(false);
