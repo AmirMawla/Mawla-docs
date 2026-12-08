@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { ValidationError } from "@/domain/errors/app.errors";
 import { withErrorHandler } from "@/lib/api-handler";
 import { getCurrentUser } from "@/lib/auth";
+import {
+  broadcastDocControl,
+  notifyUserRoleChange,
+} from "@/lib/collab-events";
 import { shareService } from "@/lib/container";
 
 export const POST = withErrorHandler<{ id: string }>(
@@ -28,6 +32,18 @@ export const POST = withErrorHandler<{ id: string }>(
       ownerId: user.id,
       email,
       role: body.role,
+    });
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const targetShare = shares.find(
+      (s) => s.user.email.toLowerCase() === normalizedEmail
+    );
+    if (targetShare) {
+      notifyUserRoleChange(id, targetShare.userId, targetShare.role);
+    }
+    broadcastDocControl(id, {
+      type: "shares-updated",
+      actorId: user.id,
     });
 
     return NextResponse.json({ shares });

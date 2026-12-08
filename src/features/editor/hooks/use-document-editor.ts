@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import type {
   DocumentDetailDTO,
@@ -10,7 +11,7 @@ import type {
   UserDTO,
 } from "@/domain/types";
 import { validateDocumentTitle } from "@/features/editor/utils/editor-helpers";
-import { ApiClientError, documentsApi, usersApi } from "@/lib/api-client";
+import { ApiClientError, documentsApi } from "@/lib/api-client";
 
 export type EditorScreenState =
   | "loading"
@@ -22,15 +23,28 @@ export type EditorScreenState =
 const VIEWER_ROLE: Role = "VIEWER";
 
 export function useDocumentEditor(documentId: string) {
-  const [users, setUsers] = useState<UserDTO[]>([]);
-  const [currentUser, setCurrentUser] = useState<UserDTO | null>(null);
-  const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+  const { data: session } = useSession();
+
+  const currentUser: UserDTO | null = useMemo(() => {
+    if (!session?.user?.id) return null;
+    return {
+      id: session.user.id,
+      name: session.user.name ?? session.user.email ?? "User",
+      email: session.user.email ?? "",
+      avatarColor: session.user.avatarColor ?? "#2563eb",
+      image: session.user.image ?? null,
+    };
+  }, [session?.user]);
 
   const [document, setDocument] = useState<DocumentDetailDTO | null>(null);
   const [effectiveRole, setEffectiveRole] = useState<Role | null>(null);
   const [screenState, setScreenState] = useState<EditorScreenState>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [contentSyncKey, setContentSyncKey] = useState(0);
+  const [restoreEvent, setRestoreEvent] = useState<{
+    key: number;
+    content: string;
+  } | null>(null);
   const [accessRevokedNotice, setAccessRevokedNotice] = useState(false);
 
   const requestIdRef = useRef(0);
@@ -70,39 +84,8 @@ export function useDocumentEditor(documentId: string) {
   }, [documentId]);
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function init() {
-      setIsLoadingUsers(true);
-      try {
-        const userData = await usersApi.list();
-        if (cancelled) return;
-        setUsers(userData.users);
-        setCurrentUser(userData.currentUser);
-      } catch {
-        // Proceed to fetch document using cookie fallback
-      } finally {
-        if (!cancelled) setIsLoadingUsers(false);
-      }
-
-      if (!cancelled) {
-        await fetchDocument();
-      }
-    }
-
-    void init();
-    return () => {
-      cancelled = true;
-    };
+    void fetchDocument();
   }, [fetchDocument]);
-
-  const handleUserSwitched = useCallback(
-    async (nextUser: UserDTO) => {
-      setCurrentUser(nextUser);
-      await fetchDocument();
-    },
-    [fetchDocument]
-  );
 
   const handleAccessRevoked = useCallback((message?: string) => {
     setEffectiveRole(VIEWER_ROLE);
@@ -136,8 +119,57 @@ export function useDocumentEditor(documentId: string) {
           }
         : prev
     );
-    setContentSyncKey((prev) => prev + 1);
+    setContentSyncKey((prev) => {
+      const next = prev + 1;
+      setRestoreEvent({ key: next, content: restored.content });
+      return next;
+    });
   }, []);
+
+  const applyRemoteTitle = useCallback(
+    (title: string, updatedAt: string) => {
+      setDocument((prev) =>
+        prev
+          ? {
+              ...prev,
+              title,
+              updatedAt: new Date(updatedAt),
+            }
+          : prev
+      );
+    },
+    []
+  );
+
+  const applyRemoteSaved = useCallback((updatedAt: string) => {
+    setDocument((prev) =>
+      prev
+        ? {
+            ...prev,
+            updatedAt: new Date(updatedAt),
+          }
+        : prev
+    );
+  }, []);
+
+  const refreshMetadata = useCallback(async () => {
+    try {
+      const data = await documentsApi.getById(documentId);
+      setDocument((prev) =>
+        prev
+          ? {
+              ...prev,
+              title: data.document.title,
+              shares: data.document.shares,
+              updatedAt: data.document.updatedAt,
+            }
+          : data.document
+      );
+      setEffectiveRole(data.effectiveRole);
+    } catch {
+      // Ignore background refresh errors
+    }
+  }, [documentId]);
 
   const handleSharesChanged = useCallback((shares: ShareDTO[]) => {
     setDocument((prev) => (prev ? { ...prev, shares } : prev));
@@ -211,23 +243,24 @@ export function useDocumentEditor(documentId: string) {
   );
 
   return {
-    users,
     currentUser,
-    isLoadingUsers,
     document,
     effectiveRole,
     screenState,
     errorMessage,
     contentSyncKey,
+    restoreEvent,
     accessRevokedNotice,
     retryLoad: fetchDocument,
-    handleUserSwitched,
     handleAccessRevoked,
     handleSharesChanged,
     handleLiveRoleSync,
     handleAccessLost,
     applySavedDocument,
     applyRestoredDocument,
+    applyRemoteTitle,
+    applyRemoteSaved,
+    refreshMetadata,
     saveTitle,
   };
 }

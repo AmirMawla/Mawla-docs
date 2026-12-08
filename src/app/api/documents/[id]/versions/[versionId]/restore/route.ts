@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withErrorHandler } from "@/lib/api-handler";
 import { getCurrentUser } from "@/lib/auth";
+import { broadcastDocControl } from "@/lib/collab-events";
 import { documentService } from "@/lib/container";
 
 export const POST = withErrorHandler<{ id: string; versionId: string }>(
@@ -12,6 +13,15 @@ export const POST = withErrorHandler<{ id: string; versionId: string }>(
       documentId: id,
       versionId,
       userId: user.id,
+    });
+
+    broadcastDocControl(id, {
+      type: "version-restored",
+      title: result.document.title,
+      content: result.document.content,
+      updatedAt: new Date(result.document.updatedAt).toISOString(),
+      versionId: result.restoredVersion.id,
+      actorId: user.id,
     });
 
     return NextResponse.json(result);

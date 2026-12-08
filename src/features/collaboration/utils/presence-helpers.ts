@@ -1,13 +1,20 @@
 import type { PresenceDTO } from "@/domain/types";
 
+export interface LivePresenceCollaborator extends PresenceDTO {
+  isTyping?: boolean;
+}
+
 export function orderAndDeduplicatePresence(
-  collaborators: PresenceDTO[],
+  collaborators: LivePresenceCollaborator[],
   currentUserId: string | null
-): PresenceDTO[] {
-  const deduped = new Map<string, PresenceDTO>();
+): LivePresenceCollaborator[] {
+  const deduped = new Map<string, LivePresenceCollaborator>();
   for (const person of collaborators) {
-    if (!deduped.has(person.id)) {
+    const existing = deduped.get(person.id);
+    if (!existing) {
       deduped.set(person.id, person);
+    } else if (person.isTyping && !existing.isTyping) {
+      deduped.set(person.id, { ...existing, isTyping: true });
     }
   }
 

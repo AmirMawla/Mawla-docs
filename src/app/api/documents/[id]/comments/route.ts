@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ValidationError } from "@/domain/errors/app.errors";
 import { withErrorHandler } from "@/lib/api-handler";
 import { getCurrentUser } from "@/lib/auth";
+import { broadcastDocControl } from "@/lib/collab-events";
 import { collaborationService } from "@/lib/container";
 
 export const GET = withErrorHandler<{ id: string }>(
@@ -32,6 +33,11 @@ export const POST = withErrorHandler<{ id: string }>(
       documentId: id,
       userId: user.id,
       body: payload.body,
+    });
+
+    broadcastDocControl(id, {
+      type: "comments-updated",
+      actorId: user.id,
     });
 
     return NextResponse.json({ comment }, { status: 201 });

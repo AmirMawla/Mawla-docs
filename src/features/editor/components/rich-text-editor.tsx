@@ -1,55 +1,224 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
-import { type Editor, EditorContent, useEditor } from "@tiptap/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { isChangeOrigin } from "@tiptap/extension-collaboration";
+import {
+  type Editor,
+  EditorContent,
+  ReactNodeViewRenderer,
+  useEditor,
+} from "@tiptap/react";
+import type { WebsocketProvider } from "y-websocket";
+import type * as Y from "yjs";
+import type { UserDTO } from "@/domain/types";
+import type { CollabConnectionStatus } from "@/features/collaboration";
+import { ResizableImageNode } from "@/features/editor/components/resizable-image-node";
+import {
+  createEditorExtensions,
+  ResizableImageExtension,
+} from "@/lib/tiptap/extensions";
 import "@/styles/editor.css";
-import { createEditorExtensions } from "@/lib/tiptap/extensions";
 
 interface RichTextEditorProps {
   documentId: string;
   title: string;
   initialContent: string;
   contentSyncKey: number;
+  restoreEvent: { key: number; content: string } | null;
   canEdit: boolean;
+  currentUser: UserDTO | null;
+  ydoc: Y.Doc | null;
+  provider: WebsocketProvider | null;
+  wsStatus: CollabConnectionStatus;
+  isSynced: boolean;
+  roomSeedState: { seeded: boolean; canSeed: boolean } | null;
+  hasYjsContent: boolean;
+  onLocalActivity?: () => void;
   onContentChange: (html: string) => void;
+  onRemoteContentChange?: (html: string) => void;
   onContentSynced: (html: string) => void;
   onManualSave: () => void;
+  onPageCountChange?: (pageCount: number) => void;
   onEditorReady: (editor: Editor | null) => void;
 }
 
-export function RichTextEditor({
+export function RichTextEditor(props: RichTextEditorProps) {
+  const {
+    documentId,
+    title,
+    canEdit,
+    currentUser,
+    ydoc,
+    provider,
+    wsStatus,
+    roomSeedState,
+    hasYjsContent,
+  } = props;
+
+  const [wsFallbackSolo, setWsFallbackSolo] = useState(false);
+  const wsStatusRef = useRef(wsStatus);
+  const hasYjsContentRef = useRef(hasYjsContent);
+  wsStatusRef.current = wsStatus;
+  hasYjsContentRef.current = hasYjsContent;
+
+  // Use collaborative Yjs mode once connected or syncing;
+  // if WS is disabled or fails to respond briefly, fall back cleanly to solo editor mode.
+  useEffect(() => {
+    setWsFallbackSolo(false);
+    if (process.env.NEXT_PUBLIC_COLLAB_WS_ENABLED === "false") {
+      setWsFallbackSolo(true);
+      return;
+    }
+    if (wsStatus === "connected" || hasYjsContent) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (wsStatusRef.current !== "connected" && !hasYjsContentRef.current) {
+        setWsFallbackSolo(true);
+      }
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [documentId, wsStatus, hasYjsContent]);
+
+  // If a VIEWER opens before any EDITOR has seeded the Yjs room, render the
+  // read-only baseline HTML cleanly until an editor joins and populates Yjs.
+  const waitingViewerSeed =
+    !canEdit &&
+    wsStatus === "connected" &&
+    !hasYjsContent &&
+    roomSeedState !== null &&
+    !roomSeedState.seeded;
+
+  const canUseCollab = Boolean(
+    ydoc && provider && currentUser && !wsFallbackSolo && !waitingViewerSeed
+  );
+
+  if (!canUseCollab && !wsFallbackSolo && !waitingViewerSeed) {
+    return (
+      <div className="print-document-container ajaia-page-sheet mx-auto min-h-[1056px] w-full max-w-[816px] rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] shadow-[var(--doc-paper-shadow)]">
+        <div className="space-y-4 py-2">
+          <div className="h-8 w-2/3 animate-pulse rounded-md bg-muted/80" />
+          <div className="h-4 w-full animate-pulse rounded bg-muted/70" />
+          <div className="h-4 w-5/6 animate-pulse rounded bg-muted/70" />
+          <div className="h-4 w-3/4 animate-pulse rounded bg-muted/70" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      onKeyDown={(e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          if (canEdit) {
+            props.onManualSave();
+          }
+        }
+      }}
+      className="print-document-container ajaia-page-sheet mx-auto min-h-[1056px] w-full max-w-[816px] rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] shadow-[var(--doc-paper-shadow)] transition-colors duration-150"
+    >
+      <h1 className="print-document-title hidden">{title}</h1>
+      <RichTextEditorInner
+        key={
+          canUseCollab ? `${documentId}:collab` : `${documentId}:solo`
+        }
+        {...props}
+        useCollab={canUseCollab}
+      />
+    </div>
+  );
+}
+
+interface RichTextEditorInnerProps extends RichTextEditorProps {
+  useCollab: boolean;
+}
+
+function RichTextEditorInner({
   documentId,
-  title,
   initialContent,
   contentSyncKey,
+  restoreEvent,
   canEdit,
+  currentUser,
+  ydoc,
+  provider,
+  isSynced,
+  roomSeedState,
+  onLocalActivity,
   onContentChange,
+  onRemoteContentChange,
   onContentSynced,
   onManualSave,
+  onPageCountChange,
   onEditorReady,
-}: RichTextEditorProps) {
-  const extensions = useMemo(() => createEditorExtensions(), []);
-
+  useCollab,
+}: RichTextEditorInnerProps) {
   const canEditRef = useRef(canEdit);
+  const onLocalActivityRef = useRef(onLocalActivity);
   const onContentChangeRef = useRef(onContentChange);
+  const onRemoteContentChangeRef = useRef(onRemoteContentChange);
   const onContentSyncedRef = useRef(onContentSynced);
   const onManualSaveRef = useRef(onManualSave);
+  const onPageCountChangeRef = useRef(onPageCountChange);
+
   canEditRef.current = canEdit;
+  onLocalActivityRef.current = onLocalActivity;
   onContentChangeRef.current = onContentChange;
+  onRemoteContentChangeRef.current = onRemoteContentChange;
   onContentSyncedRef.current = onContentSynced;
   onManualSaveRef.current = onManualSave;
+  onPageCountChangeRef.current = onPageCountChange;
 
   const isProgrammaticSyncRef = useRef(false);
   const lastAppliedKeyRef = useRef<string>("");
+  const lastAppliedRestoreKeyRef = useRef<number>(0);
+  const seededThisInstanceRef = useRef(false);
+
+  const extensions = useMemo(() => {
+    const interactiveImage = ResizableImageExtension.extend({
+      addNodeView() {
+        return ReactNodeViewRenderer(ResizableImageNode);
+      },
+    }).configure({
+      HTMLAttributes: {
+        class: "ajaia-doc-image",
+      },
+    });
+
+    if (useCollab && ydoc && provider && currentUser) {
+      return createEditorExtensions({
+        imageExtension: interactiveImage,
+        onPageCountChange: (count) => onPageCountChangeRef.current?.(count),
+        collaboration: {
+          doc: ydoc,
+          provider,
+          user: {
+            id: currentUser.id,
+            name: currentUser.name,
+            color: currentUser.avatarColor || "#0f766e",
+            image: currentUser.image ?? null,
+          },
+        },
+      });
+    }
+
+    return createEditorExtensions({
+      imageExtension: interactiveImage,
+      onPageCountChange: (count) => onPageCountChangeRef.current?.(count),
+    });
+    // Intentionally initialize extensions once per mounted editor instance
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useCollab, documentId]);
 
   const editor = useEditor({
     immediatelyRender: false,
     extensions,
-    content: initialContent,
+    ...(useCollab ? {} : { content: initialContent }),
     editable: canEdit,
     editorProps: {
       attributes: {
-        class: "ajaia-editor min-h-[58vh]",
+        class: "ajaia-editor min-h-[960px]",
         "aria-label": "Document content editor",
       },
       handleKeyDown: (_view, event) => {
@@ -64,12 +233,22 @@ export function RichTextEditor({
       },
     },
     onCreate: ({ editor: created }) => {
-      lastAppliedKeyRef.current = `${documentId}:${contentSyncKey}`;
-      onContentSyncedRef.current(created.getHTML());
+      if (!useCollab) {
+        lastAppliedKeyRef.current = `${documentId}:${contentSyncKey}`;
+        onContentSyncedRef.current(created.getHTML());
+      }
     },
-    onUpdate: ({ editor: updated }) => {
+    onUpdate: ({ editor: updated, transaction }) => {
       if (isProgrammaticSyncRef.current) return;
-      onContentChangeRef.current(updated.getHTML());
+
+      const html = updated.getHTML();
+      if (useCollab && isChangeOrigin(transaction)) {
+        onRemoteContentChangeRef.current?.(html);
+        return;
+      }
+
+      onLocalActivityRef.current?.();
+      onContentChangeRef.current(html);
     },
   });
 
@@ -85,8 +264,70 @@ export function RichTextEditor({
     }
   }, [editor, canEdit]);
 
+  // Keep caret user info up-to-date when name or profile photo changes
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || !useCollab || !currentUser) return;
+    try {
+      editor.commands.updateUser({
+        id: currentUser.id,
+        name: currentUser.name,
+        color: currentUser.avatarColor || "#0f766e",
+        image: currentUser.image ?? null,
+      });
+    } catch {
+      // Ignore if collaborationCaret command unavailable
+    }
+  }, [editor, useCollab, currentUser]);
+
+  // Authoritative single-writer seeding into Yjs after SyncStep2 completes
+  useEffect(() => {
+    if (!editor || !useCollab || !ydoc) return;
+    if (!isSynced || seededThisInstanceRef.current) return;
+
+    const meta = ydoc.getMap<unknown>("ajaia_meta");
+    const fragment = ydoc.getXmlFragment("default");
+    const alreadySeeded =
+      meta.get("seeded") === true || fragment.length > 0;
+
+    if (alreadySeeded) {
+      seededThisInstanceRef.current = true;
+      onContentSyncedRef.current(editor.getHTML());
+      return;
+    }
+
+    if (roomSeedState?.canSeed) {
+      seededThisInstanceRef.current = true;
+      ydoc.transact(() => {
+        meta.set("seeded", true);
+        isProgrammaticSyncRef.current = true;
+        editor.commands.setContent(initialContent, { emitUpdate: false });
+        isProgrammaticSyncRef.current = false;
+      }, "ajaia-seed");
+      onContentSyncedRef.current(editor.getHTML());
+    }
+  }, [editor, useCollab, ydoc, isSynced, roomSeedState, initialContent]);
+
+  // Live Version Restore handler (updates Yjs fragment once across all peers)
+  useEffect(() => {
+    if (!editor || !restoreEvent) return;
+    if (lastAppliedRestoreKeyRef.current === restoreEvent.key) return;
+    lastAppliedRestoreKeyRef.current = restoreEvent.key;
+
+    isProgrammaticSyncRef.current = true;
+    if (useCollab && ydoc) {
+      ydoc.transact(() => {
+        editor.commands.setContent(restoreEvent.content, { emitUpdate: false });
+      }, "ajaia-restore");
+    } else {
+      editor.commands.setContent(restoreEvent.content, { emitUpdate: false });
+    }
+    isProgrammaticSyncRef.current = false;
+    onContentSyncedRef.current(editor.getHTML());
+  }, [editor, restoreEvent, useCollab, ydoc]);
+
+  // Solo mode content sync fallback
+  useEffect(() => {
+    if (!editor || useCollab) return;
     const syncToken = `${documentId}:${contentSyncKey}`;
     if (lastAppliedKeyRef.current === syncToken) return;
 
@@ -95,22 +336,7 @@ export function RichTextEditor({
     editor.commands.setContent(initialContent, { emitUpdate: false });
     isProgrammaticSyncRef.current = false;
     onContentSyncedRef.current(editor.getHTML());
-  }, [editor, documentId, contentSyncKey, initialContent]);
+  }, [editor, useCollab, documentId, contentSyncKey, initialContent]);
 
-  return (
-    <div
-      onKeyDown={(e) => {
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-          e.preventDefault();
-          if (canEdit) {
-            onManualSave();
-          }
-        }
-      }}
-      className="print-document-container mx-auto w-full max-w-[760px] rounded-xl border border-border/80 bg-card px-5 py-8 shadow-2xs transition-colors duration-150 sm:px-10 sm:py-11"
-    >
-      <h1 className="print-document-title hidden">{title}</h1>
-      <EditorContent editor={editor} />
-    </div>
-  );
+  return <EditorContent editor={editor} />;
 }

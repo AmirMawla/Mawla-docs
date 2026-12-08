@@ -251,9 +251,21 @@ export function useDocumentAutosave({
     };
   }, [clearTimers, flushPending]);
 
+  const syncRemoteBaseline = useCallback((html: string) => {
+    // Only sync baseline cleanly if user has no local pending unsaved edits
+    if (!inFlightRef.current && !debounceTimerRef.current) {
+      latestContentRef.current = html;
+      lastSavedContentRef.current = html;
+      if (mountedRef.current) {
+        setStatus("saved");
+      }
+    }
+  }, []);
+
   return {
     status,
     syncBaseline,
+    syncRemoteBaseline,
     handleContentChange,
     saveNow,
     retrySave,

@@ -245,6 +245,7 @@ export function useComments({
     error,
     announcement,
     retry: () => fetchComments(true),
+    refreshComments: () => fetchComments(false),
     addComment,
     toggleResolved,
   };

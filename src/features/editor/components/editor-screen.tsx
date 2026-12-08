@@ -2,8 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Editor } from "@tiptap/react";
+import { toast } from "sonner";
 import { canEdit } from "@/domain/policies/document.policy";
-import { useDocumentPresence } from "@/features/collaboration";
+import {
+  useDocumentPresence,
+  useRealtimeDocument,
+} from "@/features/collaboration";
 import { CommentsPanel, useComments } from "@/features/comments";
 import { EditorHeader } from "@/features/editor/components/editor-header";
 import {
@@ -18,6 +22,7 @@ import { useDocumentAutosave } from "@/features/editor/hooks/use-document-autosa
 import { useDocumentEditor } from "@/features/editor/hooks/use-document-editor";
 import "@/features/export/print.css";
 import { VersionHistorySheet } from "@/features/history";
+import type { RealtimeDocControlEvent } from "@/lib/collab-events";
 
 interface EditorScreenProps {
   documentId: string;
@@ -25,40 +30,34 @@ interface EditorScreenProps {
 
 export function EditorScreen({ documentId }: EditorScreenProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [pageCount, setPageCount] = useState(1);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
 
   const {
-    users,
     currentUser,
-    isLoadingUsers,
     document,
     effectiveRole,
     screenState,
     errorMessage,
     contentSyncKey,
+    restoreEvent,
     accessRevokedNotice,
     retryLoad,
-    handleUserSwitched,
     handleAccessRevoked,
     handleSharesChanged,
     handleLiveRoleSync,
     handleAccessLost,
     applySavedDocument,
     applyRestoredDocument,
+    applyRemoteTitle,
+    applyRemoteSaved,
+    refreshMetadata,
     saveTitle,
   } = useDocumentEditor(documentId);
 
   const editable = canEdit(effectiveRole);
   const isReady = screenState === "ready" && Boolean(document);
-
-  const { collaborators } = useDocumentPresence({
-    documentId,
-    activeUserId: currentUser?.id ?? null,
-    enabled: isReady,
-    onRoleChanged: handleLiveRoleSync,
-    onAccessLost: handleAccessLost,
-  });
 
   const {
     comments,
@@ -68,6 +67,7 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
     error: commentsError,
     announcement: commentAnnouncement,
     retry: retryComments,
+    refreshComments,
     addComment,
     toggleResolved,
   } = useComments({
@@ -80,6 +80,7 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
   const {
     status: saveStatus,
     syncBaseline,
+    syncRemoteBaseline,
     handleContentChange,
     saveNow,
     retrySave,
@@ -90,6 +91,94 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
     onSaved: applySavedDocument,
     onForbidden: handleAccessRevoked,
   });
+
+  const handleControlEvent = useCallback(
+    (event: RealtimeDocControlEvent) => {
+      if (event.type === "title-updated") {
+        if (event.actorId !== currentUser?.id) {
+          applyRemoteTitle(event.title, event.updatedAt);
+        }
+        return;
+      }
+      if (event.type === "doc-saved") {
+        if (event.actorId !== currentUser?.id) {
+          applyRemoteSaved(event.updatedAt);
+          if (editor) {
+            syncRemoteBaseline(editor.getHTML());
+          }
+        }
+        return;
+      }
+      if (event.type === "version-restored") {
+        if (event.actorId !== currentUser?.id) {
+          applyRemoteTitle(event.title, event.updatedAt);
+          toast.info("Document restored to a previous version.");
+        }
+        return;
+      }
+      if (event.type === "comments-updated") {
+        if (event.actorId !== currentUser?.id) {
+          void refreshComments();
+        }
+        return;
+      }
+      if (event.type === "shares-updated") {
+        if (event.actorId !== currentUser?.id) {
+          void refreshMetadata();
+        }
+        return;
+      }
+      if (event.type === "role-changed") {
+        handleLiveRoleSync(event.role);
+        return;
+      }
+      if (event.type === "access-revoked") {
+        handleAccessLost(403, event.reason);
+        return;
+      }
+      if (event.type === "read-only") {
+        toast.error(event.reason);
+      }
+    },
+    [
+      applyRemoteSaved,
+      applyRemoteTitle,
+      currentUser?.id,
+      editor,
+      handleAccessLost,
+      handleLiveRoleSync,
+      refreshComments,
+      refreshMetadata,
+      syncRemoteBaseline,
+    ]
+  );
+
+  const {
+    ydoc,
+    provider,
+    wsStatus,
+    isSynced,
+    roomSeedState,
+    hasYjsContent,
+    collaborators: wsCollaborators,
+    markTyping,
+  } = useRealtimeDocument({
+    documentId,
+    currentUser,
+    enabled: isReady,
+    onControlEvent: handleControlEvent,
+  });
+
+  const { collaborators: pollingCollaborators } = useDocumentPresence({
+    documentId,
+    activeUserId: currentUser?.id ?? null,
+    enabled: isReady && wsStatus === "disconnected",
+    onRoleChanged: handleLiveRoleSync,
+    onAccessLost: handleAccessLost,
+  });
+
+  const collaborators =
+    wsStatus === "connected" ? wsCollaborators : pollingCollaborators;
 
   const getCurrentHtml = useCallback(() => {
     return editor?.getHTML() ?? document?.content ?? "";
@@ -120,17 +209,13 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
             : "error"
         }
         message={errorMessage}
-        users={users}
-        currentUser={currentUser}
-        isLoadingUsers={isLoadingUsers}
-        onUserSwitched={handleUserSwitched}
         onRetry={retryLoad}
       />
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-muted/35 dark:bg-background">
+    <div className="flex min-h-screen flex-col bg-[var(--doc-canvas)]">
       <EditorHeader
         documentId={document.id}
         title={document.title}
@@ -139,16 +224,13 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
         role={effectiveRole}
         canEdit={editable}
         saveStatus={saveStatus}
-        users={users}
-        currentUser={currentUser}
-        isLoadingUsers={isLoadingUsers}
+        currentUserId={currentUser?.id ?? null}
         collaborators={collaborators}
         openCommentsCount={commentCounts.open}
         isCommentsOpen={isCommentsOpen}
         onToggleComments={() => setIsCommentsOpen((prev) => !prev)}
         onOpenHistory={() => setIsHistoryOpen(true)}
         getHtml={getCurrentHtml}
-        onUserSwitched={handleUserSwitched}
         onSharesChanged={handleSharesChanged}
         onSaveTitle={saveTitle}
         onManualSave={saveNow}
@@ -157,19 +239,34 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
 
       {!editable && <ViewerBanner revoked={accessRevokedNotice} />}
 
-      <EditorToolbar editor={editor} canEdit={editable} />
+      <EditorToolbar
+        editor={editor}
+        documentId={document.id}
+        canEdit={editable}
+      />
 
       <div className="flex min-h-0 flex-1">
-        <main className="print-main-area min-w-0 flex-1 px-3 py-6 sm:px-6 sm:py-10">
+        <main className="print-main-area min-w-0 flex-1 overflow-x-auto px-4 py-6 sm:px-8 sm:py-10">
           <RichTextEditor
             documentId={document.id}
             title={document.title}
             initialContent={document.content}
             contentSyncKey={contentSyncKey}
+            restoreEvent={restoreEvent}
             canEdit={editable}
+            currentUser={currentUser}
+            ydoc={ydoc}
+            provider={provider}
+            wsStatus={wsStatus}
+            isSynced={isSynced}
+            roomSeedState={roomSeedState}
+            hasYjsContent={hasYjsContent}
+            onLocalActivity={markTyping}
             onContentChange={handleContentChange}
+            onRemoteContentChange={syncRemoteBaseline}
             onContentSynced={syncBaseline}
             onManualSave={() => void saveNow()}
+            onPageCountChange={setPageCount}
             onEditorReady={setEditor}
           />
         </main>
@@ -195,6 +292,8 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
         editor={editor}
         updatedAt={document.updatedAt}
         ownerName={document.owner.name}
+        wsStatus={wsStatus}
+        pageCount={pageCount}
       />
 
       <VersionHistorySheet

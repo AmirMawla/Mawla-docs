@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ValidationError } from "@/domain/errors/app.errors";
 import { withErrorHandler } from "@/lib/api-handler";
 import { getCurrentUser } from "@/lib/auth";
+import { broadcastDocControl } from "@/lib/collab-events";
 import { documentService } from "@/lib/container";
 
 export const GET = withErrorHandler<{ id: string }>(async (request, context) => {
@@ -44,6 +45,22 @@ export const PATCH = withErrorHandler<{ id: string }>(
       createSnapshot: body.createSnapshot === true,
       summary: body.summary,
     });
+
+    const updatedAtIso = new Date(result.document.updatedAt).toISOString();
+    if (body.title !== undefined) {
+      broadcastDocControl(id, {
+        type: "title-updated",
+        title: result.document.title,
+        updatedAt: updatedAtIso,
+        actorId: user.id,
+      });
+    } else {
+      broadcastDocControl(id, {
+        type: "doc-saved",
+        updatedAt: updatedAtIso,
+        actorId: user.id,
+      });
+    }
 
     return NextResponse.json(result);
   }
