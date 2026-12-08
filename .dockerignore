@@ -13,3 +13,6 @@ yarn-error.log*
 coverage
 .claude
 .windsurf
+.env.vercel
+prisma/generated
+submission

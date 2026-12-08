@@ -30,6 +30,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
     environment:
       NODE_ENV: production
       DATABASE_URL: "postgresql://ajaia_user:ajaia_password@db:5432/ajaia_docs?schema=public"
@@ -39,7 +42,7 @@ services:
       sh -c "
         npx prisma db push &&
         npx prisma db seed &&
-        node server.js
+        node server.mjs
       "
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
