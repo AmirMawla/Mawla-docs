@@ -115,7 +115,7 @@ export class AmqpsEmailPublisher implements IEmailQueuePublisher {
   async publishWelcomeEmail(input: { to: string; name: string }): Promise<void> {
     await this.publishOrFallback({
       to: input.to,
-      subject: "Welcome to Ajaia Docs!",
+      subject: "Welcome to Mawlio!",
       body: getWelcomeTemplate(input.name),
     });
   }
@@ -126,7 +126,7 @@ export class AmqpsEmailPublisher implements IEmailQueuePublisher {
   }): Promise<void> {
     await this.publishOrFallback({
       to: input.to,
-      subject: "Reset Your Password - Ajaia Docs",
+      subject: "Reset Your Password - Mawlio",
       body: getResetPasswordTemplate(input.resetLink),
     });
   }

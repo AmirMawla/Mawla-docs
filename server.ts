@@ -60,7 +60,7 @@ async function main() {
 
   server.listen(port, hostname, () => {
     console.log(
-      `> Ajaia Docs HTTP + WebSocket server ready on http://${hostname}:${port} [${dev ? "dev" : "prod"}]`
+      `> Mawlio HTTP + WebSocket server ready on http://${hostname}:${port} [${dev ? "dev" : "prod"}]`
     );
   });
 }

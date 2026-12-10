@@ -13,7 +13,7 @@ const prisma = new PrismaClient({ adapter });
 
 const ROADMAP_V1_HTML = `
 <h1>Q4 AI Product Roadmap</h1>
-<p>This document outlines the <strong>Q4 strategic priorities</strong> for <em>Ajaia Docs</em>, our collaborative workspace.</p>
+<p>This document outlines the <strong>Q4 strategic priorities</strong> for <em>Mawlio</em>, our collaborative workspace.</p>
 <h2>Core Milestones</h2>
 <ul>
   <li><strong>Rich-Text Collaboration</strong>: Stabilize Tiptap editor with <u>SSR-safe hydration</u> and real-time presence indicators.</li>
@@ -24,7 +24,7 @@ const ROADMAP_V1_HTML = `
 
 const ROADMAP_V2_HTML = `
 <h1>Q4 AI Product Roadmap</h1>
-<p>This document outlines the <strong>Q4 strategic priorities</strong> for <em>Ajaia Docs</em>, our collaborative workspace and document intelligence platform.</p>
+<p>This document outlines the <strong>Q4 strategic priorities</strong> for <em>Mawlio</em>, our collaborative workspace and document intelligence platform.</p>
 <h2>Core Milestones</h2>
 <ul>
   <li><strong>Rich-Text Collaboration</strong>: Stabilize Tiptap editor with <u>SSR-safe hydration</u>, autosave, and live presence badges.</li>
@@ -41,7 +41,7 @@ const ROADMAP_V2_HTML = `
 
 const ARCHITECTURE_HTML = `
 <h1>Engineering Architecture &amp; Tradeoffs</h1>
-<p>Key architectural decisions for keeping <strong>Ajaia Docs</strong> fast, predictable, and maintainable.</p>
+<p>Key architectural decisions for keeping <strong>Mawlio</strong> fast, predictable, and maintainable.</p>
 <h2>Stack Choices</h2>
 <ul>
   <li><strong>Next.js 15 App Router</strong>: Server Components for initial data fetching paired with lean client islands.</li>

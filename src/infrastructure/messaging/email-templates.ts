@@ -26,7 +26,7 @@ export function getWelcomeTemplate(name: string): string {
     <html>
     <head>
       <meta charset="utf-8">
-      <title>Welcome to Ajaia Docs</title>
+      <title>Welcome to Mawlio</title>
       <style>
         body {
           font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -45,17 +45,17 @@ export function getWelcomeTemplate(name: string): string {
           box-shadow: 0 10px 30px rgba(0,0,0,0.5);
         }
         .header {
-          background: linear-gradient(135deg, #1e1b4b, #312e81);
+          background: linear-gradient(135deg, #0f766e, #047857);
           padding: 30px 20px;
           text-align: center;
-          border-bottom: 1px solid #312e81;
+          border-bottom: 1px solid #065f46;
         }
         .logo-circle {
           display: inline-block;
           width: 50px;
           height: 50px;
           line-height: 50px;
-          background: #6366f1;
+          background: #0d9488;
           color: #ffffff;
           font-size: 24px;
           font-weight: 800;
@@ -80,7 +80,7 @@ export function getWelcomeTemplate(name: string): string {
           margin-top: 0;
         }
         .highlight {
-          color: #818cf8;
+          color: #2dd4bf;
           font-weight: 600;
         }
         .btn-wrapper {
@@ -89,13 +89,13 @@ export function getWelcomeTemplate(name: string): string {
         }
         .btn {
           display: inline-block;
-          background: #6366f1;
+          background: #0f766e;
           color: #ffffff !important;
           text-decoration: none;
           padding: 12px 28px;
           font-weight: 600;
           border-radius: 8px;
-          box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+          box-shadow: 0 4px 12px rgba(15, 118, 110, 0.35);
         }
         .footer {
           background-color: #0b1120;
@@ -110,13 +110,13 @@ export function getWelcomeTemplate(name: string): string {
     <body>
       <div class="container">
         <div class="header">
-          <div class="logo-circle">A</div>
-          <h1>AJAIA DOCS</h1>
+          <div class="logo-circle">M</div>
+          <h1>MAWLIO</h1>
         </div>
         <div class="content">
           <h2>Welcome aboard, <span class="highlight">${safeName}</span>!</h2>
-          <p>We are thrilled to welcome you to <strong>Ajaia Docs</strong>, your collaborative rich-text workspace.</p>
-          <p>Ajaia Docs keeps teams aligned with role-based sharing, live presence, version history, and seamless Markdown/PDF export.</p>
+          <p>We are thrilled to welcome you to <strong>Mawlio</strong>, your collaborative rich-text workspace.</p>
+          <p>Mawlio keeps teams aligned with role-based sharing, real-time editing, version history, and seamless Markdown/PDF export.</p>
           <p>Here are your next steps to get started:</p>
           <ul>
             <li>Create a new document or import an existing <code>.md</code> / <code>.txt</code> file</li>
@@ -124,13 +124,13 @@ export function getWelcomeTemplate(name: string): string {
             <li>Save version snapshots and collaborate via document comments</li>
           </ul>
           <div class="btn-wrapper">
-            <a href="${loginUrl}" class="btn">Open Ajaia Docs</a>
+            <a href="${loginUrl}" class="btn">Open Mawlio</a>
           </div>
-          <p>Happy writing,<br>The Ajaia Docs Team</p>
+          <p>Happy writing,<br>The Mawlio Team</p>
         </div>
         <div class="footer">
-          <p>&copy; 2026 Ajaia Docs. Collaborative Document Workspace.</p>
-          <p>You received this email because you created an account on Ajaia Docs.</p>
+          <p>&copy; 2026 Mawlio. Collaborative Document Workspace.</p>
+          <p>You received this email because you created an account on Mawlio.</p>
         </div>
       </div>
     </body>
@@ -146,7 +146,7 @@ export function getResetPasswordTemplate(resetLink: string): string {
     <html>
     <head>
       <meta charset="utf-8">
-      <title>Reset Your Password - Ajaia Docs</title>
+      <title>Reset Your Password - Mawlio</title>
       <style>
         body {
           font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -165,17 +165,17 @@ export function getResetPasswordTemplate(resetLink: string): string {
           box-shadow: 0 10px 30px rgba(0,0,0,0.5);
         }
         .header {
-          background: linear-gradient(135deg, #1e1b4b, #312e81);
+          background: linear-gradient(135deg, #0f766e, #047857);
           padding: 30px 20px;
           text-align: center;
-          border-bottom: 1px solid #312e81;
+          border-bottom: 1px solid #065f46;
         }
         .logo-circle {
           display: inline-block;
           width: 50px;
           height: 50px;
           line-height: 50px;
-          background: #6366f1;
+          background: #0d9488;
           color: #ffffff;
           font-size: 24px;
           font-weight: 800;
@@ -241,12 +241,12 @@ export function getResetPasswordTemplate(resetLink: string): string {
     <body>
       <div class="container">
         <div class="header">
-          <div class="logo-circle">A</div>
-          <h1>AJAIA DOCS</h1>
+          <div class="logo-circle">M</div>
+          <h1>MAWLIO</h1>
         </div>
         <div class="content">
           <h2>Password Reset Request</h2>
-          <p>We received a request to reset your password for your Ajaia Docs account.</p>
+          <p>We received a request to reset your password for your Mawlio account.</p>
           <p>Please click the button below to choose a new password. This reset link is only valid for <strong>1 hour</strong>.</p>
 
           <div class="btn-wrapper">
@@ -263,7 +263,7 @@ export function getResetPasswordTemplate(resetLink: string): string {
           </p>
         </div>
         <div class="footer">
-          <p>&copy; 2026 Ajaia Docs. Collaborative Document Workspace.</p>
+          <p>&copy; 2026 Mawlio. Collaborative Document Workspace.</p>
         </div>
       </div>
     </body>
@@ -289,25 +289,25 @@ export function getDocumentSharedTemplate(input: {
     <html>
     <head>
       <meta charset="utf-8">
-      <title>Document Shared - Ajaia Docs</title>
+      <title>Document Shared - Mawlio</title>
       <style>
         body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0b1329; color: #f8fafc; margin: 0; padding: 0; }
         .container { max-width: 600px; margin: 40px auto; background: #111b36; border-radius: 12px; border: 1px solid #1e293b; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-        .header { background: linear-gradient(135deg, #1e1b4b, #312e81); padding: 30px 20px; text-align: center; border-bottom: 1px solid #312e81; }
-        .logo-circle { display: inline-block; width: 50px; height: 50px; line-height: 50px; background: #6366f1; color: #ffffff; font-size: 24px; font-weight: 800; border-radius: 12px; margin-bottom: 15px; }
+        .header { background: linear-gradient(135deg, #0f766e, #047857); padding: 30px 20px; text-align: center; border-bottom: 1px solid #065f46; }
+        .logo-circle { display: inline-block; width: 50px; height: 50px; line-height: 50px; background: #0d9488; color: #ffffff; font-size: 24px; font-weight: 800; border-radius: 12px; margin-bottom: 15px; }
         .header h1 { margin: 0; color: #ffffff; font-size: 24px; font-weight: 700; letter-spacing: 0.5px; }
         .content { padding: 40px 30px; line-height: 1.6; color: #cbd5e1; }
-        .highlight { color: #818cf8; font-weight: 600; }
+        .highlight { color: #2dd4bf; font-weight: 600; }
         .btn-wrapper { text-align: center; margin: 30px 0; }
-        .btn { display: inline-block; background: #6366f1; color: #ffffff !important; text-decoration: none; padding: 12px 28px; font-weight: 600; border-radius: 8px; }
+        .btn { display: inline-block; background: #0f766e; color: #ffffff !important; text-decoration: none; padding: 12px 28px; font-weight: 600; border-radius: 8px; }
         .footer { background-color: #0b1120; padding: 20px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #1e293b; }
       </style>
     </head>
     <body>
       <div class="container">
         <div class="header">
-          <div class="logo-circle">A</div>
-          <h1>AJAIA DOCS</h1>
+          <div class="logo-circle">M</div>
+          <h1>MAWLIO</h1>
         </div>
         <div class="content">
           <p>Hi <span class="highlight">${safeRecipient}</span>,</p>
@@ -317,7 +317,7 @@ export function getDocumentSharedTemplate(input: {
           </div>
         </div>
         <div class="footer">
-          <p>&copy; 2026 Ajaia Docs. Collaborative Document Workspace.</p>
+          <p>&copy; 2026 Mawlio. Collaborative Document Workspace.</p>
         </div>
       </div>
     </body>

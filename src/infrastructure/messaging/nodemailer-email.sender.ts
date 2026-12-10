@@ -35,7 +35,7 @@ export class NodemailerEmailSender {
     const from =
       process.env.SMTP_FROM?.trim() ||
       process.env.EMAIL_FROM?.trim() ||
-      '"Ajaia Docs" <no-reply@ajaia.ai>';
+      '"Mawlio" <no-reply@mawlio.app>';
 
     const transporter = this.getTransporter();
     if (transporter) {

@@ -186,7 +186,7 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
 
   useEffect(() => {
     if (document?.title) {
-      window.document.title = `${document.title} — Ajaia Docs`;
+      window.document.title = `${document.title} — Mawlio`;
     }
   }, [document?.title]);
 

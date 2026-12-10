@@ -9,6 +9,7 @@
 docs
 .claude
 .windsurf
+ajaia-docs.rar
 .yarn/*
 !.yarn/patches
 !.yarn/plugins

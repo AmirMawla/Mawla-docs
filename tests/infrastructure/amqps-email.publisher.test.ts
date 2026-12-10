@@ -61,7 +61,7 @@ describe("AmqpsEmailPublisher", () => {
     expect(connectMock).not.toHaveBeenCalled();
     expect(sendMail).toHaveBeenCalledTimes(1);
     expect(sendMail.mock.calls[0][0]).toBe("user@ajaia.ai");
-    expect(sendMail.mock.calls[0][1]).toBe("Reset Your Password - Ajaia Docs");
+    expect(sendMail.mock.calls[0][1]).toBe("Reset Your Password - Mawlio");
     expect(sendMail.mock.calls[0][2]).toContain(
       "http://localhost:3000/reset-password?token=abc"
     );
@@ -99,7 +99,7 @@ describe("AmqpsEmailPublisher", () => {
       body: string;
     };
     expect(payload.to).toBe("newuser@ajaia.ai");
-    expect(payload.subject).toBe("Welcome to Ajaia Docs!");
+    expect(payload.subject).toBe("Welcome to Mawlio!");
     expect(payload.body).toContain("Amir");
     expect(sendMail).not.toHaveBeenCalled();
   });

@@ -29,7 +29,7 @@ export function BrandMark({ size = "sm", className }: BrandMarkProps) {
       >
         <defs>
           <linearGradient
-            id="ajaia-brand-grad"
+            id="mawlio-brand-grad"
             x1="3"
             y1="2"
             x2="38"
@@ -41,7 +41,7 @@ export function BrandMark({ size = "sm", className }: BrandMarkProps) {
             <stop offset="100%" stopColor="#047857" />
           </linearGradient>
           <linearGradient
-            id="ajaia-fold-grad"
+            id="mawlio-fold-grad"
             x1="22"
             y1="8.5"
             x2="29"
@@ -53,7 +53,7 @@ export function BrandMark({ size = "sm", className }: BrandMarkProps) {
           </linearGradient>
         </defs>
 
-        <rect width="40" height="40" rx="10" fill="url(#ajaia-brand-grad)" />
+        <rect width="40" height="40" rx="10" fill="url(#mawlio-brand-grad)" />
 
         {/* Back layered sheet */}
         <rect
@@ -74,7 +74,7 @@ export function BrandMark({ size = "sm", className }: BrandMarkProps) {
         />
         <path
           d="M22 8.75V13.75C22 14.5784 22.6716 15.25 23.5 15.25H28.5L22 8.75Z"
-          fill="url(#ajaia-fold-grad)"
+          fill="url(#mawlio-fold-grad)"
         />
 
         {/* Crisp typography bars + subtle amber seal */}

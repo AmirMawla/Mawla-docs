@@ -272,7 +272,7 @@ export function buildDocumentPdf(html: string, title: string): jsPDF {
 
   pdf.setProperties({
     title: title.trim() || "Untitled Document",
-    creator: "Ajaia Docs",
+    creator: "Mawlio",
   });
 
   const blocks = parseHtmlToPdfBlocks(html, title);

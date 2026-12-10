@@ -55,7 +55,7 @@ export function AppNavbar({
         >
           <BrandMark size="sm" />
           <span className="text-sm font-semibold tracking-tight text-foreground">
-            Ajaia Docs
+            Mawlio
           </span>
         </Link>
 

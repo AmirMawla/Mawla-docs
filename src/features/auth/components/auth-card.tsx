@@ -25,7 +25,7 @@ export function AuthCard({
         >
           <BrandMark size="md" />
           <span className="text-base font-semibold tracking-tight text-foreground">
-            Ajaia Docs
+            Mawlio
           </span>
         </Link>
         <ThemeToggle />

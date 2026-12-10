@@ -1,6 +1,6 @@
-# Ajaia Docs
+# Mawlio
 
-A collaborative rich-text document editor built with **Next.js 15 (App Router)**, **React 19**, **TypeScript (strict)**, **Tailwind CSS v4**, **shadcn/ui**, **Tiptap v3**, **Yjs CRDT WebSockets**, **PostgreSQL 16 (Prisma 7)**, **Auth.js v5**, and **ImageKit**. Engineered around strict Clean Layered Architecture with Role-Based Access Control (`OWNER`, `EDITOR`, `VIEWER`), live multi-user co-editing with avatar cursor carets, automatic US Letter multi-page layout, interactive image controls, version history snapshots, comments, and Markdown/PDF import & export.
+A collaborative rich-text document workspace built with **Next.js 15 (App Router)**, **React 19**, **TypeScript (strict)**, **Tailwind CSS v4**, **shadcn/ui**, **Tiptap v3**, **Yjs CRDT WebSockets**, **PostgreSQL 16 (Prisma 7)**, **Auth.js v5**, and **ImageKit**. Engineered around strict Clean Layered Architecture with Role-Based Access Control (`OWNER`, `EDITOR`, `VIEWER`), live multi-user co-editing with avatar cursor carets, automatic US Letter multi-page layout, interactive image controls, version history snapshots, comments, and Markdown/PDF import & export.
 
 ---
 

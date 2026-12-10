@@ -18,11 +18,11 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Ajaia Docs",
-    template: "%s — Ajaia Docs",
+    default: "Mawlio",
+    template: "%s — Mawlio",
   },
   description:
-    "Clean, collaborative rich-text document workspace with role-based access control.",
+    "Mawlio — Collaborative rich-text document workspace with real-time editing and role-based access control.",
 };
 
 export const viewport: Viewport = {
