@@ -9,6 +9,7 @@ const ALLOWED_TIPTAP_TAGS = [
   "strong",
   "em",
   "u",
+  "s",
   "ul",
   "ol",
   "li",
@@ -18,10 +19,46 @@ const ALLOWED_TIPTAP_TAGS = [
   "code",
   "pre",
   "img",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "colgroup",
+  "col",
+  "mark",
+  "span",
+  "sub",
+  "sup",
+  "a",
+  "aside",
+  "div",
+  "details",
+  "summary",
+  "label",
+  "input",
 ];
 
 const ALLOWED_IMAGE_ALIGNS = new Set(["left", "center", "right"]);
+const ALLOWED_CALLOUT_VARIANTS = new Set(["info", "tip", "warning", "danger"]);
 const SAFE_WIDTH_PATTERN = /^\d{1,4}(?:%|px)$/;
+const SAFE_COLOR_PATTERN =
+  /^(#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/;
+const SAFE_ALIGN_STYLE_PATTERN = /^text-align:\s*(left|center|right|justify)\s*;?$/i;
+const SAFE_COLOR_STYLE_PATTERN =
+  /^(?:color|background-color):\s*(#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))\s*;?$/i;
+
+function filterSafeClass(rawClass: string | undefined, allowedPrefixes: string[]): string | undefined {
+  if (!rawClass) return undefined;
+  const safe = rawClass
+    .split(/\s+/)
+    .filter((token) =>
+      allowedPrefixes.some((prefix) => token.startsWith(prefix))
+    );
+  return safe.length > 0 ? safe.join(" ") : undefined;
+}
 
 export class SanitizeHtmlContentSanitizer implements IContentSanitizer {
   sanitize(html: string): string {
@@ -29,18 +66,43 @@ export class SanitizeHtmlContentSanitizer implements IContentSanitizer {
       allowedTags: ALLOWED_TIPTAP_TAGS,
       allowedAttributes: {
         img: ["src", "alt", "title", "data-width", "data-align"],
+        a: ["href", "target", "rel", "id", "data-bookmark-id", "data-bookmark-label", "class", "title"],
+        p: ["style"],
+        h1: ["style"],
+        h2: ["style"],
+        h3: ["style"],
+        span: ["style", "data-math-inline", "data-latex", "class"],
+        mark: ["data-color", "style"],
+        code: ["class"],
+        pre: ["class"],
+        aside: ["data-callout", "class"],
+        div: ["data-callout", "data-toggle", "data-summary", "data-open", "data-math-block", "data-latex", "class"],
+        details: ["open", "data-toggle", "data-summary", "class"],
+        table: ["class", "style"],
+        col: ["style", "width"],
+        th: ["colspan", "rowspan", "colwidth", "data-bg", "style"],
+        td: ["colspan", "rowspan", "colwidth", "data-bg", "style"],
+        ul: ["data-type", "class"],
+        li: ["data-type", "data-checked"],
+        input: ["type", "checked"],
+        sup: ["data-footnote-id", "data-footnote-number", "data-footnote-note", "title", "class"],
       },
-      allowedSchemes: ["http", "https"],
+      allowedSchemes: ["http", "https", "mailto"],
       allowedSchemesByTag: {
         img: ["http", "https"],
+        a: ["http", "https", "mailto"],
       },
+      allowProtocolRelative: false,
       transformTags: {
         img: (tagName, attribs) => {
           const next: Record<string, string> = {};
           if (attribs.src) next.src = attribs.src;
           if (attribs.alt) next.alt = attribs.alt;
           if (attribs.title) next.title = attribs.title;
-          if (attribs["data-width"] && SAFE_WIDTH_PATTERN.test(attribs["data-width"].trim())) {
+          if (
+            attribs["data-width"] &&
+            SAFE_WIDTH_PATTERN.test(attribs["data-width"].trim())
+          ) {
             next["data-width"] = attribs["data-width"].trim();
           }
           if (
@@ -49,6 +111,151 @@ export class SanitizeHtmlContentSanitizer implements IContentSanitizer {
           ) {
             next["data-align"] = attribs["data-align"].trim().toLowerCase();
           }
+          return { tagName, attribs: next };
+        },
+        a: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          const href = attribs.href?.trim();
+          if (href) {
+            if (href.startsWith("#bm-") || /^(https?:\/\/|mailto:)/i.test(href)) {
+              next.href = href;
+              if (!href.startsWith("#")) {
+                next.target = "_blank";
+                next.rel = "noopener noreferrer nofollow";
+              }
+            }
+          }
+          if (attribs.id && /^bm-[a-z0-9-]+$/i.test(attribs.id)) {
+            next.id = attribs.id;
+          }
+          if (attribs["data-bookmark-id"] && /^bm-[a-z0-9-]+$/i.test(attribs["data-bookmark-id"])) {
+            next["data-bookmark-id"] = attribs["data-bookmark-id"];
+          }
+          if (attribs["data-bookmark-label"]) {
+            next["data-bookmark-label"] = attribs["data-bookmark-label"];
+          }
+          if (attribs.title) next.title = attribs.title;
+          const cls = filterSafeClass(attribs.class, ["mawlio-"]);
+          if (cls) next.class = cls;
+          return { tagName, attribs: next };
+        },
+        p: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          if (attribs.style && SAFE_ALIGN_STYLE_PATTERN.test(attribs.style.trim())) {
+            next.style = attribs.style.trim();
+          }
+          return { tagName, attribs: next };
+        },
+        h1: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          if (attribs.style && SAFE_ALIGN_STYLE_PATTERN.test(attribs.style.trim())) {
+            next.style = attribs.style.trim();
+          }
+          return { tagName, attribs: next };
+        },
+        h2: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          if (attribs.style && SAFE_ALIGN_STYLE_PATTERN.test(attribs.style.trim())) {
+            next.style = attribs.style.trim();
+          }
+          return { tagName, attribs: next };
+        },
+        h3: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          if (attribs.style && SAFE_ALIGN_STYLE_PATTERN.test(attribs.style.trim())) {
+            next.style = attribs.style.trim();
+          }
+          return { tagName, attribs: next };
+        },
+        span: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          if (attribs.style && SAFE_COLOR_STYLE_PATTERN.test(attribs.style.trim())) {
+            next.style = attribs.style.trim();
+          }
+          if (attribs["data-math-inline"]) {
+            next["data-math-inline"] = "true";
+          }
+          if (attribs["data-latex"] !== undefined) {
+            next["data-latex"] = attribs["data-latex"];
+          }
+          const cls = filterSafeClass(attribs.class, ["mawlio-"]);
+          if (cls) next.class = cls;
+          return { tagName, attribs: next };
+        },
+        mark: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          if (attribs["data-color"] && SAFE_COLOR_PATTERN.test(attribs["data-color"].trim())) {
+            next["data-color"] = attribs["data-color"].trim();
+          }
+          if (attribs.style && SAFE_COLOR_STYLE_PATTERN.test(attribs.style.trim())) {
+            next.style = attribs.style.trim();
+          }
+          return { tagName, attribs: next };
+        },
+        aside: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          const rawVariant = attribs["data-callout"]?.trim().toLowerCase() ?? "info";
+          next["data-callout"] = ALLOWED_CALLOUT_VARIANTS.has(rawVariant)
+            ? rawVariant
+            : "info";
+          next.class = `mawlio-callout mawlio-callout--${next["data-callout"]}`;
+          return { tagName, attribs: next };
+        },
+        div: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          if (attribs["data-callout"]) {
+            const rawVariant = attribs["data-callout"].trim().toLowerCase();
+            next["data-callout"] = ALLOWED_CALLOUT_VARIANTS.has(rawVariant)
+              ? rawVariant
+              : "info";
+          }
+          if (attribs["data-toggle"]) {
+            next["data-toggle"] = "true";
+            if (attribs["data-summary"]) next["data-summary"] = attribs["data-summary"];
+            if (attribs["data-open"]) next["data-open"] = attribs["data-open"] === "false" ? "false" : "true";
+          }
+          if (attribs["data-math-block"]) {
+            next["data-math-block"] = "true";
+            if (attribs["data-latex"] !== undefined) next["data-latex"] = attribs["data-latex"];
+          }
+          const cls = filterSafeClass(attribs.class, ["mawlio-"]);
+          if (cls) next.class = cls;
+          return { tagName, attribs: next };
+        },
+        th: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          if (attribs.colspan && /^\d+$/.test(attribs.colspan)) next.colspan = attribs.colspan;
+          if (attribs.rowspan && /^\d+$/.test(attribs.rowspan)) next.rowspan = attribs.rowspan;
+          if (attribs.colwidth) next.colwidth = attribs.colwidth;
+          if (attribs["data-bg"] && SAFE_COLOR_PATTERN.test(attribs["data-bg"].trim())) {
+            next["data-bg"] = attribs["data-bg"].trim();
+            next.style = `background-color: ${next["data-bg"]};`;
+          }
+          return { tagName, attribs: next };
+        },
+        td: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          if (attribs.colspan && /^\d+$/.test(attribs.colspan)) next.colspan = attribs.colspan;
+          if (attribs.rowspan && /^\d+$/.test(attribs.rowspan)) next.rowspan = attribs.rowspan;
+          if (attribs.colwidth) next.colwidth = attribs.colwidth;
+          if (attribs["data-bg"] && SAFE_COLOR_PATTERN.test(attribs["data-bg"].trim())) {
+            next["data-bg"] = attribs["data-bg"].trim();
+            next.style = `background-color: ${next["data-bg"]};`;
+          }
+          return { tagName, attribs: next };
+        },
+        input: (tagName, attribs) => {
+          if (attribs.type !== "checkbox") {
+            return { tagName: "span", attribs: {} };
+          }
+          const next: Record<string, string> = { type: "checkbox" };
+          if (attribs.checked !== undefined) next.checked = "checked";
+          return { tagName, attribs: next };
+        },
+        code: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          const cls = filterSafeClass(attribs.class, ["language-"]);
+          if (cls) next.class = cls;
           return { tagName, attribs: next };
         },
       },

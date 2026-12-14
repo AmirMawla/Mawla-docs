@@ -31,6 +31,7 @@ interface EditorScreenProps {
 export function EditorScreen({ documentId }: EditorScreenProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [pageCount, setPageCount] = useState(1);
+  const [spellCheck, setSpellCheck] = useState(true);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
 
@@ -251,6 +252,8 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
         editor={editor}
         documentId={document.id}
         canEdit={editable}
+        spellCheck={spellCheck}
+        onToggleSpellCheck={() => setSpellCheck((prev) => !prev)}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -262,6 +265,7 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
             contentSyncKey={contentSyncKey}
             restoreEvent={restoreEvent}
             canEdit={editable}
+            spellCheck={spellCheck}
             currentUser={currentUser}
             ydoc={ydoc}
             provider={provider}

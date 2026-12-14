@@ -1,14 +1,85 @@
-import Image from "@tiptap/extension-image";
+import type * as awarenessProtocol from "y-protocols/awareness";
+import type * as Y from "yjs";
+import type { AnyExtension } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
+import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
+import { Color } from "@tiptap/extension-color";
+import Highlight from "@tiptap/extension-highlight";
+import Image from "@tiptap/extension-image";
+import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
+import Subscript from "@tiptap/extension-subscript";
+import Superscript from "@tiptap/extension-superscript";
+import {
+  Table,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@tiptap/extension-table";
+import TaskItem from "@tiptap/extension-task-item";
+import TaskList from "@tiptap/extension-task-list";
+import TextAlign from "@tiptap/extension-text-align";
+import { TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
-import type { AnyExtension } from "@tiptap/core";
-import type * as Y from "yjs";
-import type * as awarenessProtocol from "y-protocols/awareness";
+import { BookmarkNode } from "@/lib/tiptap/bookmark-extension";
+import { CalloutNode } from "@/lib/tiptap/callout-extension";
+import { FootnoteNode } from "@/lib/tiptap/footnote-extension";
+import { mawlioLowlight } from "@/lib/tiptap/lowlight-instance";
+import { MathBlock, MathInline } from "@/lib/tiptap/math-extension";
 import { PaginationExtension } from "@/lib/tiptap/pagination-extension";
+import { ToggleBlock } from "@/lib/tiptap/toggle-extension";
 
 export type DocumentImageAlign = "left" | "center" | "right";
+
+const SAFE_COLOR_PATTERN =
+  /^(#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/;
+
+function addCellBackgroundAttribute<T extends typeof TableCell | typeof TableHeader>(
+  BaseNode: T
+) {
+  return BaseNode.extend({
+    addAttributes() {
+      return {
+        ...this.parent?.(),
+        backgroundColor: {
+          default: null,
+          parseHTML: (element) => {
+            const bg =
+              element.getAttribute("data-bg") ||
+              element.style.backgroundColor ||
+              null;
+            return bg && SAFE_COLOR_PATTERN.test(bg.trim()) ? bg.trim() : null;
+          },
+          renderHTML: (attributes) => {
+            const bg =
+              typeof attributes.backgroundColor === "string"
+                ? attributes.backgroundColor.trim()
+                : "";
+            if (!bg || !SAFE_COLOR_PATTERN.test(bg)) {
+              return {};
+            }
+            return {
+              "data-bg": bg,
+              style: `background-color: ${bg};`,
+            };
+          },
+        },
+      };
+    },
+  });
+}
+
+export const ShadedTableCell = addCellBackgroundAttribute(TableCell);
+export const ShadedTableHeader = addCellBackgroundAttribute(TableHeader);
+
+export const ConfiguredCodeBlockLowlight = CodeBlockLowlight.configure({
+  lowlight: mawlioLowlight,
+  defaultLanguage: "plaintext",
+  HTMLAttributes: {
+    class: "mawlio-code-block",
+  },
+});
 
 export const ResizableImageExtension = Image.extend({
   addAttributes() {
@@ -67,6 +138,11 @@ export interface CollaborationExtensionUser {
 export interface CreateEditorExtensionsOptions {
   placeholder?: string;
   imageExtension?: AnyExtension;
+  codeBlockExtension?: AnyExtension;
+  calloutExtension?: AnyExtension;
+  toggleExtension?: AnyExtension;
+  mathBlockExtension?: AnyExtension;
+  mathInlineExtension?: AnyExtension;
   onPageCountChange?: (pageCount: number) => void;
   collaboration?: {
     doc: Y.Doc;
@@ -119,7 +195,9 @@ export function renderCollaboratorCaret(
 }
 
 export function createEditorExtensions(
-  placeholderOrOptions: string | CreateEditorExtensionsOptions = "Start writing..."
+  placeholderOrOptions:
+    | string
+    | CreateEditorExtensionsOptions = "Start writing..."
 ): AnyExtension[] {
   const options: CreateEditorExtensionsOptions =
     typeof placeholderOrOptions === "string"
@@ -134,6 +212,12 @@ export function createEditorExtensions(
         class: "mawlio-doc-image",
       },
     });
+  const codeBlockExtension =
+    options.codeBlockExtension ?? ConfiguredCodeBlockLowlight;
+  const calloutExtension = options.calloutExtension ?? CalloutNode;
+  const toggleExtension = options.toggleExtension ?? ToggleBlock;
+  const mathBlockExtension = options.mathBlockExtension ?? MathBlock;
+  const mathInlineExtension = options.mathInlineExtension ?? MathInline;
 
   const collab = options.collaboration;
 
@@ -142,7 +226,55 @@ export function createEditorExtensions(
       heading: {
         levels: [1, 2, 3],
       },
+      codeBlock: false,
+      link: false,
       ...(collab ? { undoRedo: false } : {}),
+    }),
+    codeBlockExtension,
+    calloutExtension,
+    toggleExtension,
+    mathBlockExtension,
+    mathInlineExtension,
+    BookmarkNode,
+    FootnoteNode,
+    Table.configure({
+      resizable: true,
+      HTMLAttributes: {
+        class: "mawlio-table",
+      },
+    }),
+    TableRow,
+    ShadedTableHeader,
+    ShadedTableCell,
+    TaskList.configure({
+      HTMLAttributes: {
+        class: "mawlio-task-list",
+      },
+    }),
+    TaskItem.configure({
+      nested: true,
+    }),
+    TextAlign.configure({
+      types: ["heading", "paragraph"],
+    }),
+    TextStyle,
+    Color,
+    Highlight.configure({
+      multicolor: true,
+    }),
+    Subscript,
+    Superscript,
+    Link.configure({
+      openOnClick: false,
+      autolink: true,
+      linkOnPaste: true,
+      validate: (href) =>
+        /^(https?:\/\/|mailto:|#)/i.test(href.trim()),
+      HTMLAttributes: {
+        class: "mawlio-link",
+        rel: "noopener noreferrer nofollow",
+        target: "_blank",
+      },
     }),
     imageExtension,
     Placeholder.configure({

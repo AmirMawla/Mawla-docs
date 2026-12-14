@@ -14,11 +14,22 @@ import type {
   CollabConnectionStatus,
   CollabProviderLike,
 } from "@/features/collaboration";
-import { ResizableImageNode } from "@/features/editor/components/resizable-image-node";
 import {
+  CalloutNodeView,
+} from "@/features/editor/components/nodes/callout-node";
+import { CodeBlockNode } from "@/features/editor/components/nodes/code-block-node";
+import { MathNodeView } from "@/features/editor/components/nodes/math-node";
+import { ToggleNodeView } from "@/features/editor/components/nodes/toggle-node";
+import { ResizableImageNode } from "@/features/editor/components/resizable-image-node";
+import { TableToolbar } from "@/features/editor/components/table-toolbar";
+import { CalloutNode } from "@/lib/tiptap/callout-extension";
+import {
+  ConfiguredCodeBlockLowlight,
   createEditorExtensions,
   ResizableImageExtension,
 } from "@/lib/tiptap/extensions";
+import { MathBlock, MathInline } from "@/lib/tiptap/math-extension";
+import { ToggleBlock } from "@/lib/tiptap/toggle-extension";
 import "@/styles/editor.css";
 
 interface RichTextEditorProps {
@@ -28,6 +39,7 @@ interface RichTextEditorProps {
   contentSyncKey: number;
   restoreEvent: { key: number; content: string } | null;
   canEdit: boolean;
+  spellCheck?: boolean;
   currentUser: UserDTO | null;
   ydoc: Y.Doc | null;
   provider: CollabProviderLike | null;
@@ -143,6 +155,7 @@ function RichTextEditorInner({
   contentSyncKey,
   restoreEvent,
   canEdit,
+  spellCheck = true,
   currentUser,
   ydoc,
   provider,
@@ -189,10 +202,49 @@ function RichTextEditorInner({
       },
     });
 
+    const interactiveCodeBlock = ConfiguredCodeBlockLowlight.extend({
+      addNodeView() {
+        return ReactNodeViewRenderer(CodeBlockNode);
+      },
+    });
+
+    const interactiveCallout = CalloutNode.extend({
+      addNodeView() {
+        return ReactNodeViewRenderer(CalloutNodeView);
+      },
+    });
+
+    const interactiveToggle = ToggleBlock.extend({
+      addNodeView() {
+        return ReactNodeViewRenderer(ToggleNodeView);
+      },
+    });
+
+    const interactiveMathBlock = MathBlock.extend({
+      addNodeView() {
+        return ReactNodeViewRenderer(MathNodeView);
+      },
+    });
+
+    const interactiveMathInline = MathInline.extend({
+      addNodeView() {
+        return ReactNodeViewRenderer(MathNodeView);
+      },
+    });
+
+    const nodeViewOverrides = {
+      imageExtension: interactiveImage,
+      codeBlockExtension: interactiveCodeBlock,
+      calloutExtension: interactiveCallout,
+      toggleExtension: interactiveToggle,
+      mathBlockExtension: interactiveMathBlock,
+      mathInlineExtension: interactiveMathInline,
+      onPageCountChange: (count: number) => onPageCountChangeRef.current?.(count),
+    };
+
     if (useCollab && ydoc && provider && currentUser) {
       return createEditorExtensions({
-        imageExtension: interactiveImage,
-        onPageCountChange: (count) => onPageCountChangeRef.current?.(count),
+        ...nodeViewOverrides,
         collaboration: {
           doc: ydoc,
           provider,
@@ -206,10 +258,7 @@ function RichTextEditorInner({
       });
     }
 
-    return createEditorExtensions({
-      imageExtension: interactiveImage,
-      onPageCountChange: (count) => onPageCountChangeRef.current?.(count),
-    });
+    return createEditorExtensions(nodeViewOverrides);
     // Intentionally initialize extensions once per mounted editor instance
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useCollab, documentId]);
@@ -223,6 +272,7 @@ function RichTextEditorInner({
       attributes: {
         class: "mawlio-editor min-h-[960px]",
         "aria-label": "Document content editor",
+        spellcheck: spellCheck ? "true" : "false",
       },
       handleKeyDown: (_view, event) => {
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
@@ -266,6 +316,11 @@ function RichTextEditorInner({
       editor.setEditable(canEdit);
     }
   }, [editor, canEdit]);
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.view.dom.setAttribute("spellcheck", spellCheck ? "true" : "false");
+  }, [editor, spellCheck]);
 
   // Keep caret user info up-to-date when name or profile photo changes
   useEffect(() => {
@@ -341,5 +396,10 @@ function RichTextEditorInner({
     onContentSyncedRef.current(editor.getHTML());
   }, [editor, useCollab, documentId, contentSyncKey, initialContent]);
 
-  return <EditorContent editor={editor} />;
+  return (
+    <>
+      <TableToolbar editor={editor} canEdit={canEdit} />
+      <EditorContent editor={editor} />
+    </>
+  );
 }
