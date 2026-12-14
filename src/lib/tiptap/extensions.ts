@@ -131,7 +131,7 @@ export function createEditorExtensions(
     options.imageExtension ??
     ResizableImageExtension.configure({
       HTMLAttributes: {
-        class: "ajaia-doc-image",
+        class: "mawlio-doc-image",
       },
     });
 

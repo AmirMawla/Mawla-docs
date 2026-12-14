@@ -14,7 +14,7 @@ export type CollabConnectionStatus =
 
 export type CollabProviderLike = WebsocketProvider | HttpCollabProvider;
 
-const HTTP_SYNC_ORIGIN = "ajaia-http-sync";
+const HTTP_SYNC_ORIGIN = "mawlio-http-sync";
 const PUSH_DEBOUNCE_MS = 140;
 const PUSH_MAX_WAIT_MS = 320;
 const ACTIVE_POLL_MS = 500;
@@ -324,11 +324,11 @@ export class HttpCollabProvider {
 
   private handleDocUpdate(update: Uint8Array, origin: unknown): void {
     if (origin === HTTP_SYNC_ORIGIN || this.destroyed) return;
-    if (origin === "ajaia-seed") {
+    if (origin === "mawlio-seed") {
       this.hasPendingSeed = true;
     }
     this.pendingUpdates.push(update);
-    this.schedulePush(origin === "ajaia-seed");
+    this.schedulePush(origin === "mawlio-seed");
   }
 
   private handleAwarenessUpdate(

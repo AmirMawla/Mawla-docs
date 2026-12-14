@@ -18,18 +18,18 @@ interface AmqpGlobalState {
 }
 
 const globalForAmqp = globalThis as unknown as {
-  __ajaiaAmqpState?: AmqpGlobalState;
+  __mawlioAmqpState?: AmqpGlobalState;
 };
 
 function getAmqpState(): AmqpGlobalState {
-  if (!globalForAmqp.__ajaiaAmqpState) {
-    globalForAmqp.__ajaiaAmqpState = {
+  if (!globalForAmqp.__mawlioAmqpState) {
+    globalForAmqp.__mawlioAmqpState = {
       connection: null,
       channel: null,
       connectingPromise: null,
     };
   }
-  return globalForAmqp.__ajaiaAmqpState;
+  return globalForAmqp.__mawlioAmqpState;
 }
 
 export class AmqpsEmailPublisher implements IEmailQueuePublisher {

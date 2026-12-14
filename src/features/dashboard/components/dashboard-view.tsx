@@ -27,7 +27,7 @@ import {
   type DocumentSortOption,
 } from "@/features/dashboard/utils/document-helpers";
 
-const VIEW_STORAGE_KEY = "ajaia_dashboard_view";
+const VIEW_STORAGE_KEY = "mawlio_dashboard_view";
 
 export function DashboardView() {
   const router = useRouter();

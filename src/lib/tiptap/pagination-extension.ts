@@ -11,7 +11,7 @@ export const LETTER_CONTENT_HEIGHT_PX =
 export const PAGE_VISUAL_GAP_PX = 28;
 
 export const paginationPluginKey = new PluginKey<DecorationSet>(
-  "ajaiaPagination"
+  "mawlioPagination"
 );
 
 export interface MeasuredBlock {
@@ -139,29 +139,29 @@ function measureEditorBlocks(view: EditorView): MeasuredBlock[] {
 function createPageBreakElement(breakSpec: PageBreakSpec): HTMLElement {
   const wrapper = document.createElement("div");
   wrapper.className = breakSpec.inList
-    ? "ajaia-page-break-gap ajaia-page-break-gap--in-list"
-    : "ajaia-page-break-gap";
+    ? "mawlio-page-break-gap mawlio-page-break-gap--in-list"
+    : "mawlio-page-break-gap";
   wrapper.setAttribute("contenteditable", "false");
   wrapper.setAttribute("aria-hidden", "true");
 
   // 1. Current page bottom fill + 1" margin with subtle page footer
   const pageBottom = document.createElement("div");
-  pageBottom.className = "ajaia-page-break-bottom";
+  pageBottom.className = "mawlio-page-break-bottom";
   pageBottom.style.height = `${Math.round(breakSpec.remainingOnPagePx + LETTER_MARGIN_Y_PX)}px`;
 
   const footer = document.createElement("span");
-  footer.className = "ajaia-page-number";
+  footer.className = "mawlio-page-number";
   footer.textContent = `Page ${breakSpec.pageNumber}`;
   pageBottom.appendChild(footer);
 
   // 2. Canvas separator gap between discrete paper sheets
   const canvasStrip = document.createElement("div");
-  canvasStrip.className = "ajaia-page-canvas-gap";
+  canvasStrip.className = "mawlio-page-canvas-gap";
   canvasStrip.style.height = `${PAGE_VISUAL_GAP_PX}px`;
 
   // 3. Next page 1" top margin
   const nextTop = document.createElement("div");
-  nextTop.className = "ajaia-page-break-top";
+  nextTop.className = "mawlio-page-break-top";
   nextTop.style.height = `${LETTER_MARGIN_Y_PX}px`;
 
   wrapper.appendChild(pageBottom);
@@ -175,13 +175,13 @@ function createFinalPageSpacerElement(
   pageCount: number
 ): HTMLElement {
   const spacer = document.createElement("div");
-  spacer.className = "ajaia-page-end-spacer";
+  spacer.className = "mawlio-page-end-spacer";
   spacer.setAttribute("contenteditable", "false");
   spacer.setAttribute("aria-hidden", "true");
   spacer.style.height = `${Math.round(trailingPadPx + LETTER_MARGIN_Y_PX)}px`;
 
   const footer = document.createElement("span");
-  footer.className = "ajaia-page-number";
+  footer.className = "mawlio-page-number";
   footer.textContent =
     pageCount > 1 ? `Page ${pageCount} of ${pageCount}` : "Page 1";
   spacer.appendChild(footer);

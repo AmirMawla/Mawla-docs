@@ -157,7 +157,7 @@ export function createCollabRoom(
   };
 
   doc.on("update", () => {
-    if (!room.seeded && (doc.getMap("ajaia_meta").get("seeded") === true || doc.getXmlFragment("default").length > 0)) {
+    if (!room.seeded && (doc.getMap("mawlio_meta").get("seeded") === true || doc.getXmlFragment("default").length > 0)) {
       room.seeded = true;
       room.seedHolder = null;
     }

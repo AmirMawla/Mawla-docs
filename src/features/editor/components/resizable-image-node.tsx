@@ -73,7 +73,7 @@ export function ResizableImageNode({
     event.preventDefault();
     event.stopPropagation();
 
-    const editorEl = containerRef.current?.closest(".ajaia-editor");
+    const editorEl = containerRef.current?.closest(".mawlio-editor");
     const editorWidth = editorEl?.clientWidth || 624;
     const currentPx = frameRef.current?.getBoundingClientRect().width || editorWidth;
     const startX = event.clientX;
@@ -124,7 +124,7 @@ export function ResizableImageNode({
       ref={containerRef}
       data-align={align}
       className={cn(
-        "ajaia-image-wrapper relative my-4 flex w-full select-none",
+        "mawlio-image-wrapper relative my-4 flex w-full select-none",
         align === "left" && "justify-start",
         align === "center" && "justify-center",
         align === "right" && "justify-end"
@@ -148,7 +148,7 @@ export function ResizableImageNode({
           data-width={activeWidth}
           data-align={align}
           draggable={false}
-          className="ajaia-doc-image !m-0 w-full rounded-lg border border-border object-contain"
+          className="mawlio-doc-image !m-0 w-full rounded-lg border border-border object-contain"
         />
 
         {title && (

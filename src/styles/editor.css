@@ -1,4 +1,4 @@
-.ajaia-editor {
+.mawlio-editor {
   color: var(--foreground);
   font-size: 14.6667px; /* 11pt at 96 DPI — matches Google Docs & Letter PDF 1:1 */
   line-height: 1.55;
@@ -6,23 +6,23 @@
   word-wrap: break-word;
 }
 
-.ajaia-editor:focus {
+.mawlio-editor:focus {
   outline: none;
 }
 
-.ajaia-editor > *:first-child {
+.mawlio-editor > *:first-child {
   margin-top: 0;
 }
 
-.ajaia-editor > *:not(.ajaia-page-break-gap):not(.ajaia-page-end-spacer) + *:not(.ajaia-page-break-gap):not(.ajaia-page-end-spacer) {
+.mawlio-editor > *:not(.mawlio-page-break-gap):not(.mawlio-page-end-spacer) + *:not(.mawlio-page-break-gap):not(.mawlio-page-end-spacer) {
   margin-top: 0.65em;
 }
 
-.ajaia-page-break-gap + * {
+.mawlio-page-break-gap + * {
   margin-top: 0 !important;
 }
 
-.ajaia-editor h1 {
+.mawlio-editor h1 {
   font-size: 29.3333px; /* 22pt */
   font-weight: 700;
   line-height: 1.25;
@@ -31,11 +31,11 @@
   margin-bottom: 0.45rem;
 }
 
-.ajaia-editor h1:first-child {
+.mawlio-editor h1:first-child {
   margin-top: 0;
 }
 
-.ajaia-editor h2 {
+.mawlio-editor h2 {
   font-size: 21.3333px; /* 16pt */
   font-weight: 650;
   line-height: 1.3;
@@ -44,7 +44,7 @@
   margin-bottom: 0.35rem;
 }
 
-.ajaia-editor h3 {
+.mawlio-editor h3 {
   font-size: 17.3333px; /* 13pt */
   font-weight: 600;
   line-height: 1.4;
@@ -53,49 +53,49 @@
   margin-bottom: 0.3rem;
 }
 
-.ajaia-editor p {
+.mawlio-editor p {
   margin-top: 0.55em;
   margin-bottom: 0.55em;
 }
 
-.ajaia-editor strong {
+.mawlio-editor strong {
   font-weight: 650;
 }
 
-.ajaia-editor em {
+.mawlio-editor em {
   font-style: italic;
 }
 
-.ajaia-editor u {
+.mawlio-editor u {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.ajaia-editor ul,
-.ajaia-editor ol {
+.mawlio-editor ul,
+.mawlio-editor ol {
   padding-left: 1.5rem;
   margin-top: 0.55rem;
   margin-bottom: 0.65rem;
 }
 
-.ajaia-editor ul {
+.mawlio-editor ul {
   list-style-type: disc;
 }
 
-.ajaia-editor ol {
+.mawlio-editor ol {
   list-style-type: decimal;
 }
 
-.ajaia-editor li {
+.mawlio-editor li {
   margin-top: 0.25rem;
   margin-bottom: 0.25rem;
 }
 
-.ajaia-editor li > p {
+.mawlio-editor li > p {
   margin: 0;
 }
 
-.ajaia-editor blockquote {
+.mawlio-editor blockquote {
   border-left: 3px solid var(--primary);
   padding-left: 1rem;
   margin: 0.9rem 0;
@@ -103,13 +103,13 @@
   font-style: italic;
 }
 
-.ajaia-editor hr {
+.mawlio-editor hr {
   border: none;
   border-top: 1px solid var(--border);
   margin: 1.5rem 0;
 }
 
-.ajaia-editor code {
+.mawlio-editor code {
   border-radius: 0.35rem;
   background-color: var(--muted);
   padding: 0.15rem 0.35rem;
@@ -117,8 +117,8 @@
   font-size: 0.875em;
 }
 
-.ajaia-editor img,
-.ajaia-editor .ajaia-doc-image {
+.mawlio-editor img,
+.mawlio-editor .mawlio-doc-image {
   display: block;
   max-width: 100%;
   height: auto;
@@ -127,41 +127,41 @@
   border: 1px solid var(--border);
 }
 
-.ajaia-editor img[data-align="center"] {
+.mawlio-editor img[data-align="center"] {
   margin-left: auto;
   margin-right: auto;
 }
 
-.ajaia-editor img[data-align="right"] {
+.mawlio-editor img[data-align="right"] {
   margin-left: auto;
   margin-right: 0;
 }
 
-.ajaia-editor img[data-align="left"] {
+.mawlio-editor img[data-align="left"] {
   margin-left: 0;
   margin-right: auto;
 }
 
 /* Responsive horizontal page padding variable matching Page Sheets & Gaps */
-.ajaia-page-sheet {
+.mawlio-page-sheet {
   --page-pad-x: 24px;
   padding: 96px var(--page-pad-x) 0;
 }
 
 @media (min-width: 640px) {
-  .ajaia-page-sheet {
+  .mawlio-page-sheet {
     --page-pad-x: 56px;
   }
 }
 
 @media (min-width: 1024px) {
-  .ajaia-page-sheet {
+  .mawlio-page-sheet {
     --page-pad-x: 96px;
   }
 }
 
 /* Visual discrete page gaps rendered by PaginationExtension */
-.ajaia-page-break-gap {
+.mawlio-page-break-gap {
   display: block;
   margin-left: calc(var(--page-pad-x) * -1 - 1px);
   margin-right: calc(var(--page-pad-x) * -1 - 1px);
@@ -169,12 +169,12 @@
   pointer-events: none;
 }
 
-.ajaia-page-break-gap--in-list {
+.mawlio-page-break-gap--in-list {
   margin-left: calc((var(--page-pad-x) + 1.5rem) * -1 - 1px);
   margin-right: calc(var(--page-pad-x) * -1 - 1px);
 }
 
-.ajaia-page-break-bottom {
+.mawlio-page-break-bottom {
   position: relative;
   background: var(--doc-paper);
   border-left: 1px solid var(--doc-paper-border);
@@ -185,12 +185,12 @@
   box-shadow: 0 4px 10px -4px rgba(15, 35, 32, 0.12);
 }
 
-.ajaia-page-canvas-gap {
+.mawlio-page-canvas-gap {
   width: 100%;
   background: var(--doc-canvas);
 }
 
-.ajaia-page-break-top {
+.mawlio-page-break-top {
   background: var(--doc-paper);
   border-top: 1px solid var(--doc-paper-border);
   border-left: 1px solid var(--doc-paper-border);
@@ -200,7 +200,7 @@
   box-shadow: 0 -2px 8px -4px rgba(15, 35, 32, 0.08);
 }
 
-.ajaia-page-end-spacer {
+.mawlio-page-end-spacer {
   position: relative;
   display: block;
   margin-left: calc(var(--page-pad-x) * -1);
@@ -209,7 +209,7 @@
   pointer-events: none;
 }
 
-.ajaia-page-number {
+.mawlio-page-number {
   position: absolute;
   right: 2rem;
   bottom: 1.5rem;
@@ -266,11 +266,11 @@
   border-radius: 2px;
 }
 
-.ajaia-editor ::selection {
+.mawlio-editor ::selection {
   background-color: color-mix(in oklch, var(--primary) 22%, transparent);
 }
 
-.ajaia-editor p.is-editor-empty:first-child::before {
+.mawlio-editor p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;

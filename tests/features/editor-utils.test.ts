@@ -8,9 +8,9 @@ describe("editor utils", () => {
   it("counts words and characters accurately", () => {
     expect(countWordsAndChars("")).toEqual({ words: 0, characters: 0 });
     expect(countWordsAndChars("   \n  ")).toEqual({ words: 0, characters: 0 });
-    expect(countWordsAndChars("Hello\u00a0world from Ajaia")).toEqual({
+    expect(countWordsAndChars("Hello\u00a0world from Mawlio")).toEqual({
       words: 4,
-      characters: 22,
+      characters: 23,
     });
   });
 

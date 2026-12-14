@@ -6,7 +6,7 @@ const authSecret =
   (process.env.NEXT_PHASE === "phase-production-build"
     ? "build-time-placeholder-secret"
     : process.env.NODE_ENV !== "production"
-      ? "ajaia-docs-dev-secret-change-in-production"
+      ? "mawlio-dev-secret-change-in-production"
       : undefined);
 
 export const authConfig = {

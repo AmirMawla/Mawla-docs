@@ -66,22 +66,22 @@ export interface CollabHubBridge {
 }
 
 const globalForCollab = globalThis as typeof globalThis & {
-  __ajaiaCollabHub?: CollabHubBridge;
+  __mawlioCollabHub?: CollabHubBridge;
 };
 
 export function registerCollabHub(bridge: CollabHubBridge): void {
-  globalForCollab.__ajaiaCollabHub = bridge;
+  globalForCollab.__mawlioCollabHub = bridge;
 }
 
 export function isCollabHubRegistered(): boolean {
-  return Boolean(globalForCollab.__ajaiaCollabHub);
+  return Boolean(globalForCollab.__mawlioCollabHub);
 }
 
 export function broadcastDocControl(
   documentId: string,
   event: RealtimeDocControlEvent
 ): void {
-  globalForCollab.__ajaiaCollabHub?.broadcastControl(documentId, event);
+  globalForCollab.__mawlioCollabHub?.broadcastControl(documentId, event);
 }
 
 export function notifyUserRoleChange(
@@ -89,7 +89,7 @@ export function notifyUserRoleChange(
   userId: string,
   nextRole: Role | null
 ): void {
-  globalForCollab.__ajaiaCollabHub?.notifyUserRoleChange(
+  globalForCollab.__mawlioCollabHub?.notifyUserRoleChange(
     documentId,
     userId,
     nextRole

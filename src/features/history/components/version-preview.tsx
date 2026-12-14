@@ -20,7 +20,7 @@ export function VersionPreview({ title, content }: VersionPreviewProps) {
     content,
     editorProps: {
       attributes: {
-        class: "ajaia-editor",
+        class: "mawlio-editor",
         "aria-label": "Version content preview",
       },
     },

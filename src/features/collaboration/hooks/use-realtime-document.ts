@@ -238,7 +238,7 @@ export function useRealtimeDocument({
 
     const syncDocPopulation = () => {
       const seeded =
-        ydoc.getMap("ajaia_meta").get("seeded") === true ||
+        ydoc.getMap("mawlio_meta").get("seeded") === true ||
         ydoc.getXmlFragment("default").length > 0;
       if (seeded) {
         setHasYjsContent(true);

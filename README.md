@@ -19,20 +19,20 @@ A collaborative rich-text document workspace built with **Next.js 15 (App Router
 
 ## Real-Time Collaboration & WebSockets
 
-Unlike polling-only prototypes, `ajaia-docs` includes a unified **HTTP + Authenticated WebSocket server** ([`server.ts`](server.ts) + [`ws-collab-server.ts`](src/infrastructure/collab/ws-collab-server.ts)):
+Unlike polling-only prototypes, **Mawlio** includes a unified **HTTP + Authenticated WebSocket server** ([`server.ts`](server.ts) + [`ws-collab-server.ts`](src/infrastructure/collab/ws-collab-server.ts)) plus an automatic **Serverless Yjs HTTP Sync** layer (`/api/documents/[id]/collab/sync`) so real-time editing and live avatar carets work everywhere:
 
 - **Same-Port HTTP + WS Upgrade Server:** Serves Next.js App Router HTTP requests and upgrades `/ws/docs/:documentId` WebSocket connections on port `3000` (`ws` `{ noServer: true }`), compiled via `esbuild` into `dist-server/server.mjs` and `.next/standalone/server.mjs` for Docker standalone production.
 - **Session Auth & Server-Enforced RBAC on Socket:** [`authenticateWsCookie`](src/infrastructure/collab/ws-auth.ts) decrypts Auth.js v5 JWE cookies (`authjs.session-token` / `__Secure-authjs.session-token`) on upgrade, verifies membership (`OWNER` / `EDITOR` / `VIEWER`), rejects unauthorized sockets (`401` / `403` / `404`), and inspects incoming binary Yjs frames to drop `SyncStep2` / `Update` mutations sent by `VIEWER` connections on the server.
 - **Conflict-Free Yjs CRDT Editing (`yjs` + `@tiptap/extension-collaboration`):** Merges simultaneous keystrokes, formatting, and image changes across multiple open sessions cleanly with independent per-user Undo/Redo stacks (`StarterKit` `undoRedo: false`). Authoritative single-writer `room-init` (`canSeed`) coordination prevents duplicate content seeding when multiple users open an existing document simultaneously.
 - **Compact Image-Only Live Carets (`@tiptap/extension-collaboration-caret`):** Shows a thin `2px` colored cursor line topped with a compact `18px × 18px` circular user avatar badge (and translucent selection highlight) at each collaborator's exact writing position without obstructing surrounding lines.
 - **Immediate Presence Join/Leave & Live Event Push:** Closing a browser tab/window immediately triggers Yjs `Awareness` state removal in `ws.on("close")`, updating the other user's header to `"Only you"` in milliseconds. REST mutations (title edits, saves, comments, version restores, role upgrades/downgrades, and access revocations) push instantaneously over custom control frames (`WS_MESSAGE_CONTROL = 4`) via [`collab-events.ts`](src/lib/collab-events.ts).
-- **Graceful Serverless Fallback:** When `NEXT_PUBLIC_COLLAB_WS_ENABLED="false"` (automatically configured on Vercel), clients fall back seamlessly to 3-second HTTP presence polling (`POST /api/documents/[id]/presence`) and solo editing.
+- **Dual-Mode Serverless Fallback (`HttpCollabProvider`):** When `NEXT_PUBLIC_COLLAB_WS_ENABLED="false"` (automatically configured on Vercel), clients switch seamlessly to `HttpCollabProvider` over `/api/documents/[id]/collab/sync`, syncing Yjs CRDT deltas, `y-protocols/awareness` live carets, presence, and RBAC roles cleanly through PostgreSQL.
 
 ---
 
 ## Core & Extended Features
 
-| Feature | Implementation in `ajaia-docs` |
+| Feature | Implementation in **Mawlio** |
 | :--- | :--- |
 | **Authentication & Security** | Auth.js v5 (`Credentials` with `bcryptjs` 12-round hashing + `Google` OAuth via `@auth/prisma-adapter`), route protection in [`middleware.ts`](src/middleware.ts), Forgot/Reset password flow (`PasswordResetToken` with SHA-256 hashed 1h tokens), and safe Sign-Out redirect normalization. |
 | **Profile & Media Storage (ImageKit)** | Dedicated `/profile` page (`ProfileView`) for updating display name, changing/setting password, and uploading/removing profile photos (`profile-pictures` folder, max 2 MB JPG/PNG/WebP, automatic old `imageFileId` cleanup). Universal `<UserAvatar>` displays user photos across navbar, cards, sharing, comments, versions, and live carets. |
@@ -118,7 +118,7 @@ npm run lint
 ## Project Structure
 
 ```text
-ajaia-docs/
+mawlio/
 ├── server.ts                        # Unified Next.js HTTP + authenticated WebSocket entrypoint
 ├── prisma/
 │   ├── schema.prisma                # PostgreSQL schema (Auth, Profiles, Docs, Images, Shares, Versions, Comments, Presence)

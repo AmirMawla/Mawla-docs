@@ -53,30 +53,30 @@
     padding-bottom: 0.75rem;
   }
 
-  .ajaia-editor {
+  .mawlio-editor {
     color: #111827 !important;
     min-height: 0 !important;
   }
 
-  .ajaia-page-sheet {
+  .mawlio-page-sheet {
     padding: 0 !important;
   }
 
-  .ajaia-page-break-gap,
-  .ajaia-page-end-spacer {
+  .mawlio-page-break-gap,
+  .mawlio-page-end-spacer {
     display: none !important;
   }
 
-  .ajaia-editor h1,
-  .ajaia-editor h2,
-  .ajaia-editor h3 {
+  .mawlio-editor h1,
+  .mawlio-editor h2,
+  .mawlio-editor h3 {
     break-after: avoid;
     page-break-after: avoid;
     color: #111827 !important;
   }
 
-  .ajaia-editor li,
-  .ajaia-editor blockquote {
+  .mawlio-editor li,
+  .mawlio-editor blockquote {
     break-inside: avoid;
     page-break-inside: avoid;
   }

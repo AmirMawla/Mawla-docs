@@ -61,7 +61,7 @@ function resolveCandidateSecrets(): string[] {
     process.env.AUTH_SECRET?.trim(),
     process.env.JWT_SECRET?.trim(),
     process.env.NODE_ENV !== "production"
-      ? "ajaia-docs-dev-secret-change-in-production"
+      ? "mawlio-dev-secret-change-in-production"
       : undefined,
   ].filter((value): value is string => Boolean(value));
 

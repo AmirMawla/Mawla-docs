@@ -12,8 +12,8 @@ vi.mock("amqplib", () => ({
 }));
 
 function resetAmqpGlobal() {
-  const g = globalThis as { __ajaiaAmqpState?: unknown };
-  delete g.__ajaiaAmqpState;
+  const g = globalThis as { __mawlioAmqpState?: unknown };
+  delete g.__mawlioAmqpState;
 }
 
 describe("AmqpsEmailPublisher", () => {

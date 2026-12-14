@@ -95,7 +95,7 @@ export function RichTextEditor(props: RichTextEditorProps) {
 
   if (!canUseCollab && !wsFallbackSolo && !waitingViewerSeed) {
     return (
-      <div className="print-document-container ajaia-page-sheet mx-auto min-h-[1056px] w-full max-w-[816px] rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] shadow-[var(--doc-paper-shadow)]">
+      <div className="print-document-container mawlio-page-sheet mx-auto min-h-[1056px] w-full max-w-[816px] rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] shadow-[var(--doc-paper-shadow)]">
         <div className="space-y-4 py-2">
           <div className="h-8 w-2/3 animate-pulse rounded-md bg-muted/80" />
           <div className="h-4 w-full animate-pulse rounded bg-muted/70" />
@@ -116,7 +116,7 @@ export function RichTextEditor(props: RichTextEditorProps) {
           }
         }
       }}
-      className="print-document-container ajaia-page-sheet mx-auto min-h-[1056px] w-full max-w-[816px] rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] shadow-[var(--doc-paper-shadow)] transition-colors duration-150"
+      className="print-document-container mawlio-page-sheet mx-auto min-h-[1056px] w-full max-w-[816px] rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] shadow-[var(--doc-paper-shadow)] transition-colors duration-150"
     >
       <h1 className="print-document-title hidden">{title}</h1>
       <RichTextEditorInner
@@ -185,7 +185,7 @@ function RichTextEditorInner({
       },
     }).configure({
       HTMLAttributes: {
-        class: "ajaia-doc-image",
+        class: "mawlio-doc-image",
       },
     });
 
@@ -221,7 +221,7 @@ function RichTextEditorInner({
     editable: canEdit,
     editorProps: {
       attributes: {
-        class: "ajaia-editor min-h-[960px]",
+        class: "mawlio-editor min-h-[960px]",
         "aria-label": "Document content editor",
       },
       handleKeyDown: (_view, event) => {
@@ -287,7 +287,7 @@ function RichTextEditorInner({
     if (!editor || !useCollab || !ydoc) return;
     if (!isSynced || seededThisInstanceRef.current) return;
 
-    const meta = ydoc.getMap<unknown>("ajaia_meta");
+    const meta = ydoc.getMap<unknown>("mawlio_meta");
     const fragment = ydoc.getXmlFragment("default");
     const alreadySeeded =
       meta.get("seeded") === true || fragment.length > 0;
@@ -305,7 +305,7 @@ function RichTextEditorInner({
         isProgrammaticSyncRef.current = true;
         editor.commands.setContent(initialContent, { emitUpdate: false });
         isProgrammaticSyncRef.current = false;
-      }, "ajaia-seed");
+      }, "mawlio-seed");
       onContentSyncedRef.current(editor.getHTML());
     }
   }, [editor, useCollab, ydoc, isSynced, roomSeedState, initialContent]);
@@ -320,7 +320,7 @@ function RichTextEditorInner({
     if (useCollab && ydoc) {
       ydoc.transact(() => {
         editor.commands.setContent(restoreEvent.content, { emitUpdate: false });
-      }, "ajaia-restore");
+      }, "mawlio-restore");
     } else {
       editor.commands.setContent(restoreEvent.content, { emitUpdate: false });
     }
