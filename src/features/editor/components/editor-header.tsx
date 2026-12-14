@@ -38,6 +38,10 @@ interface EditorHeaderProps {
   openCommentsCount: number;
   isCommentsOpen: boolean;
   onToggleComments: () => void;
+  isOutlineOpen?: boolean;
+  onToggleOutline?: () => void;
+  onOpenFind?: () => void;
+  onOpenPageSetup?: () => void;
   onOpenHistory: () => void;
   getHtml: () => string;
   onSharesChanged: (shares: ShareDTO[]) => void;
@@ -59,6 +63,10 @@ export function EditorHeader({
   openCommentsCount,
   isCommentsOpen,
   onToggleComments,
+  isOutlineOpen,
+  onToggleOutline,
+  onOpenFind,
+  onOpenPageSetup,
   onOpenHistory,
   getHtml,
   onSharesChanged,
@@ -231,6 +239,10 @@ export function EditorHeader({
               openCommentsCount={openCommentsCount}
               isCommentsOpen={isCommentsOpen}
               onToggleComments={onToggleComments}
+              isOutlineOpen={isOutlineOpen}
+              onToggleOutline={onToggleOutline}
+              onOpenFind={onOpenFind}
+              onOpenPageSetup={onOpenPageSetup}
               onOpenHistory={onOpenHistory}
               getHtml={getHtml}
               onSharesChanged={onSharesChanged}

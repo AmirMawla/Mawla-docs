@@ -22,7 +22,7 @@ export interface IDocumentRepository {
   }): Promise<DocumentListSourceItem>;
   update(
     id: string,
-    data: { title?: string; content?: string }
+    data: { title?: string; content?: string; pageSetupJson?: string | null }
   ): Promise<DocumentDTO>;
   delete(id: string): Promise<void>;
 }

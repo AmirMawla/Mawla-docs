@@ -1,3 +1,5 @@
+import type { DocumentPageSetup } from "@/domain/page-setup";
+
 export type Role = "OWNER" | "EDITOR" | "VIEWER";
 export type ShareRole = "EDITOR" | "VIEWER";
 
@@ -48,6 +50,7 @@ export interface DocumentDTO {
   id: string;
   title: string;
   content: string;
+  pageSetup?: DocumentPageSetup;
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;

@@ -1,3 +1,4 @@
+import type { DocumentPageSetup } from "@/domain/page-setup";
 import type {
   CollabSyncResultDTO,
   CommentDTO,
@@ -122,6 +123,7 @@ export const documentsApi = {
     input: {
       title?: string;
       content?: string;
+      pageSetup?: Partial<DocumentPageSetup>;
       createSnapshot?: boolean;
       summary?: string;
     }

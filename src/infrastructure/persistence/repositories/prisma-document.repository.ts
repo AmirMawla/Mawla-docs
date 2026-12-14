@@ -158,7 +158,7 @@ export class PrismaDocumentRepository implements IDocumentRepository {
 
   async update(
     id: string,
-    data: { title?: string; content?: string }
+    data: { title?: string; content?: string; pageSetupJson?: string | null }
   ): Promise<DocumentDTO> {
     const updated = await prisma.document.update({
       where: { id },

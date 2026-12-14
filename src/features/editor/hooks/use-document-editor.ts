@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
+import type { DocumentPageSetup } from "@/domain/page-setup";
 import type {
   DocumentDetailDTO,
   DocumentDTO,
@@ -250,6 +251,39 @@ export function useDocumentEditor(documentId: string) {
     [applySavedDocument, document, handleAccessRevoked]
   );
 
+  const savePageSetup = useCallback(
+    async (nextSetup: DocumentPageSetup): Promise<void> => {
+      if (!document) return;
+      const previous = document.pageSetup;
+      setDocument((prev) => (prev ? { ...prev, pageSetup: nextSetup } : prev));
+      try {
+        const { document: updated } = await documentsApi.update(document.id, {
+          pageSetup: nextSetup,
+        });
+        setDocument((prev) =>
+          prev
+            ? {
+                ...prev,
+                pageSetup: updated.pageSetup ?? nextSetup,
+                updatedAt: updated.updatedAt,
+              }
+            : prev
+        );
+        toast.success("Page setup updated");
+      } catch (err) {
+        setDocument((prev) =>
+          prev ? { ...prev, pageSetup: previous } : prev
+        );
+        toast.error(
+          err instanceof ApiClientError
+            ? err.message
+            : "Failed to save page setup"
+        );
+      }
+    },
+    [document]
+  );
+
   const refreshDocumentSilently = useCallback(async () => {
     try {
       const data = await documentsApi.getById(documentId);
@@ -282,5 +316,6 @@ export function useDocumentEditor(documentId: string) {
     applyRemoteSaved,
     refreshMetadata,
     saveTitle,
+    savePageSetup,
   };
 }

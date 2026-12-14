@@ -49,6 +49,7 @@ interface StoredDocument {
   id: string;
   title: string;
   content: string;
+  pageSetupJson?: string | null;
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -444,12 +445,18 @@ export class FakeDocumentRepository implements IDocumentRepository {
   async findById(id: string): Promise<DocumentDTO | null> {
     const doc = this.store.documents.find((d) => d.id === id);
     if (!doc) return null;
-    return { ...doc, owner: this.store.getUserOrThrow(doc.ownerId) };
+    const { parsePageSetupJson } = await import("@/domain/page-setup");
+    return {
+      ...doc,
+      pageSetup: parsePageSetupJson(doc.pageSetupJson),
+      owner: this.store.getUserOrThrow(doc.ownerId),
+    };
   }
 
   async findDetailById(id: string): Promise<DocumentDetailDTO | null> {
     const doc = this.store.documents.find((d) => d.id === id);
     if (!doc) return null;
+    const { parsePageSetupJson } = await import("@/domain/page-setup");
 
     const shares: ShareDTO[] = this.store.shares
       .filter((s) => s.documentId === id)
@@ -466,6 +473,7 @@ export class FakeDocumentRepository implements IDocumentRepository {
 
     return {
       ...doc,
+      pageSetup: parsePageSetupJson(doc.pageSetupJson),
       owner: this.store.getUserOrThrow(doc.ownerId),
       shares,
       comments,
@@ -519,14 +527,20 @@ export class FakeDocumentRepository implements IDocumentRepository {
 
   async update(
     id: string,
-    data: { title?: string; content?: string }
+    data: { title?: string; content?: string; pageSetupJson?: string | null }
   ): Promise<DocumentDTO> {
     const doc = this.store.documents.find((d) => d.id === id);
     if (!doc) throw new Error(`Missing document ${id}`);
     if (data.title !== undefined) doc.title = data.title;
     if (data.content !== undefined) doc.content = data.content;
+    if (data.pageSetupJson !== undefined) doc.pageSetupJson = data.pageSetupJson;
     doc.updatedAt = new Date();
-    return { ...doc, owner: this.store.getUserOrThrow(doc.ownerId) };
+    const { parsePageSetupJson } = await import("@/domain/page-setup");
+    return {
+      ...doc,
+      pageSetup: parsePageSetupJson(doc.pageSetupJson),
+      owner: this.store.getUserOrThrow(doc.ownerId),
+    };
   }
 
   async delete(id: string): Promise<void> {

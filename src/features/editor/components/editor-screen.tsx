@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { toast } from "sonner";
+import { DEFAULT_PAGE_SETUP } from "@/domain/page-setup";
 import { canEdit } from "@/domain/policies/document.policy";
 import {
   useDocumentPresence,
   useRealtimeDocument,
 } from "@/features/collaboration";
 import { CommentsPanel, useComments } from "@/features/comments";
+import { DocumentOutline } from "@/features/editor/components/document-outline";
 import { EditorHeader } from "@/features/editor/components/editor-header";
 import {
   EditorErrorScreen,
@@ -16,6 +18,8 @@ import {
 } from "@/features/editor/components/editor-state-screens";
 import { EditorStatusBar } from "@/features/editor/components/editor-status-bar";
 import { EditorToolbar } from "@/features/editor/components/editor-toolbar";
+import { FindReplaceBar } from "@/features/editor/components/find-replace-bar";
+import { PageSetupDialog } from "@/features/editor/components/page-setup-dialog";
 import { RichTextEditor } from "@/features/editor/components/rich-text-editor";
 import { ViewerBanner } from "@/features/editor/components/viewer-banner";
 import { useDocumentAutosave } from "@/features/editor/hooks/use-document-autosave";
@@ -34,6 +38,9 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
   const [spellCheck, setSpellCheck] = useState(true);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [isOutlineOpen, setIsOutlineOpen] = useState(true);
+  const [isFindOpen, setIsFindOpen] = useState(false);
+  const [isPageSetupOpen, setIsPageSetupOpen] = useState(false);
 
   const {
     currentUser,
@@ -57,7 +64,19 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
     applyRemoteSaved,
     refreshMetadata,
     saveTitle,
+    savePageSetup,
   } = useDocumentEditor(documentId);
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && (event.key.toLowerCase() === "f" || event.key.toLowerCase() === "h")) {
+        event.preventDefault();
+        setIsFindOpen(true);
+      }
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   const editable = canEdit(effectiveRole);
   const isReady = screenState === "ready" && Boolean(document);
@@ -238,6 +257,10 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
         openCommentsCount={commentCounts.open}
         isCommentsOpen={isCommentsOpen}
         onToggleComments={() => setIsCommentsOpen((prev) => !prev)}
+        isOutlineOpen={isOutlineOpen}
+        onToggleOutline={() => setIsOutlineOpen((prev) => !prev)}
+        onOpenFind={() => setIsFindOpen(true)}
+        onOpenPageSetup={() => setIsPageSetupOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
         getHtml={getCurrentHtml}
         onSharesChanged={handleSharesChanged}
@@ -256,7 +279,20 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
         onToggleSpellCheck={() => setSpellCheck((prev) => !prev)}
       />
 
+      <FindReplaceBar
+        editor={editor}
+        open={isFindOpen}
+        canEdit={editable}
+        onClose={() => setIsFindOpen(false)}
+      />
+
       <div className="flex min-h-0 flex-1">
+        <DocumentOutline
+          editor={editor}
+          open={isOutlineOpen}
+          onClose={() => setIsOutlineOpen(false)}
+        />
+
         <main className="print-main-area min-w-0 flex-1 overflow-x-auto px-4 py-6 sm:px-8 sm:py-10">
           <RichTextEditor
             documentId={document.id}
@@ -266,6 +302,7 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
             restoreEvent={restoreEvent}
             canEdit={editable}
             spellCheck={spellCheck}
+            pageSetup={document.pageSetup ?? DEFAULT_PAGE_SETUP}
             currentUser={currentUser}
             ydoc={ydoc}
             provider={provider}
@@ -306,6 +343,16 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
         ownerName={document.owner.name}
         wsStatus={wsStatus}
         pageCount={pageCount}
+        pageSetup={document.pageSetup ?? DEFAULT_PAGE_SETUP}
+        onOpenPageSetup={() => setIsPageSetupOpen(true)}
+      />
+
+      <PageSetupDialog
+        open={isPageSetupOpen}
+        onOpenChange={setIsPageSetupOpen}
+        value={document.pageSetup ?? DEFAULT_PAGE_SETUP}
+        canEdit={editable}
+        onSave={savePageSetup}
       />
 
       <VersionHistorySheet

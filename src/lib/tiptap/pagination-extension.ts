@@ -1,6 +1,11 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
+import {
+  DEFAULT_PAGE_SETUP,
+  type DocumentPageSetup,
+  resolvePageGeometry,
+} from "@/domain/page-setup";
 
 // US Letter at 96 DPI: 8.5" x 11" = 816px x 1056px with 1" (96px) top/bottom margins
 export const LETTER_PAGE_WIDTH_PX = 816;
@@ -136,7 +141,12 @@ function measureEditorBlocks(view: EditorView): MeasuredBlock[] {
   return blocks;
 }
 
-function createPageBreakElement(breakSpec: PageBreakSpec): HTMLElement {
+function createPageBreakElement(
+  breakSpec: PageBreakSpec,
+  setup: DocumentPageSetup,
+  marginYPx: number,
+  totalPages: number
+): HTMLElement {
   const wrapper = document.createElement("div");
   wrapper.className = breakSpec.inList
     ? "mawlio-page-break-gap mawlio-page-break-gap--in-list"
@@ -144,25 +154,41 @@ function createPageBreakElement(breakSpec: PageBreakSpec): HTMLElement {
   wrapper.setAttribute("contenteditable", "false");
   wrapper.setAttribute("aria-hidden", "true");
 
-  // 1. Current page bottom fill + 1" margin with subtle page footer
+  // 1. Current page bottom fill + margin with subtle footer & page number
   const pageBottom = document.createElement("div");
   pageBottom.className = "mawlio-page-break-bottom";
-  pageBottom.style.height = `${Math.round(breakSpec.remainingOnPagePx + LETTER_MARGIN_Y_PX)}px`;
+  pageBottom.style.height = `${Math.round(breakSpec.remainingOnPagePx + marginYPx)}px`;
 
-  const footer = document.createElement("span");
-  footer.className = "mawlio-page-number";
-  footer.textContent = `Page ${breakSpec.pageNumber}`;
-  pageBottom.appendChild(footer);
+  if (setup.footerText || setup.showPageNumbers) {
+    const footerRow = document.createElement("div");
+    footerRow.className = "mawlio-page-footer";
+    const footerLeft = document.createElement("span");
+    footerLeft.textContent = setup.footerText;
+    const footerRight = document.createElement("span");
+    footerRight.textContent = setup.showPageNumbers
+      ? `Page ${breakSpec.pageNumber} of ${totalPages}`
+      : "";
+    footerRow.appendChild(footerLeft);
+    footerRow.appendChild(footerRight);
+    pageBottom.appendChild(footerRow);
+  }
 
   // 2. Canvas separator gap between discrete paper sheets
   const canvasStrip = document.createElement("div");
   canvasStrip.className = "mawlio-page-canvas-gap";
   canvasStrip.style.height = `${PAGE_VISUAL_GAP_PX}px`;
 
-  // 3. Next page 1" top margin
+  // 3. Next page top margin + optional running header
   const nextTop = document.createElement("div");
   nextTop.className = "mawlio-page-break-top";
-  nextTop.style.height = `${LETTER_MARGIN_Y_PX}px`;
+  nextTop.style.height = `${marginYPx}px`;
+
+  if (setup.headerText) {
+    const headerRow = document.createElement("div");
+    headerRow.className = "mawlio-page-header";
+    headerRow.textContent = setup.headerText;
+    nextTop.appendChild(headerRow);
+  }
 
   wrapper.appendChild(pageBottom);
   wrapper.appendChild(canvasStrip);
@@ -172,44 +198,70 @@ function createPageBreakElement(breakSpec: PageBreakSpec): HTMLElement {
 
 function createFinalPageSpacerElement(
   trailingPadPx: number,
-  pageCount: number
+  pageCount: number,
+  setup: DocumentPageSetup,
+  marginYPx: number
 ): HTMLElement {
   const spacer = document.createElement("div");
   spacer.className = "mawlio-page-end-spacer";
   spacer.setAttribute("contenteditable", "false");
   spacer.setAttribute("aria-hidden", "true");
-  spacer.style.height = `${Math.round(trailingPadPx + LETTER_MARGIN_Y_PX)}px`;
+  spacer.style.height = `${Math.round(trailingPadPx + marginYPx)}px`;
 
-  const footer = document.createElement("span");
-  footer.className = "mawlio-page-number";
-  footer.textContent =
-    pageCount > 1 ? `Page ${pageCount} of ${pageCount}` : "Page 1";
-  spacer.appendChild(footer);
+  if (setup.footerText || setup.showPageNumbers) {
+    const footerRow = document.createElement("div");
+    footerRow.className = "mawlio-page-footer";
+    const footerLeft = document.createElement("span");
+    footerLeft.textContent = setup.footerText;
+    const footerRight = document.createElement("span");
+    footerRight.textContent = setup.showPageNumbers
+      ? pageCount > 1
+        ? `Page ${pageCount} of ${pageCount}`
+        : "Page 1"
+      : "";
+    footerRow.appendChild(footerLeft);
+    footerRow.appendChild(footerRight);
+    spacer.appendChild(footerRow);
+  }
 
   return spacer;
 }
 
-function buildPaginationSignature(plan: PaginationPlan, endPos: number): string {
+function buildPaginationSignature(
+  plan: PaginationPlan,
+  endPos: number,
+  setup: DocumentPageSetup
+): string {
   const parts = plan.breaks.map(
     (b) => `${b.pos}:${Math.round(b.remainingOnPagePx)}:${b.inList ? 1 : 0}`
   );
-  return `${parts.join("|")}#end:${endPos}:${Math.round(plan.trailingPadPx)}:${plan.pageCount}`;
+  return `${parts.join("|")}#end:${endPos}:${Math.round(plan.trailingPadPx)}:${plan.pageCount}#setup:${setup.pageSize}:${setup.orientation}:${setup.marginPreset}:${setup.headerText}:${setup.footerText}:${setup.showPageNumbers ? 1 : 0}`;
+}
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    pagination: {
+      setPaginationPageSetup: (setup: DocumentPageSetup) => ReturnType;
+    };
+  }
 }
 
 export interface PaginationOptions {
   enabled: boolean;
+  pageSetup?: DocumentPageSetup;
   onPageCountChange?: (pageCount: number) => void;
 }
 
 export const PaginationExtension = Extension.create<
   PaginationOptions,
-  { pageCount: number }
+  { pageCount: number; pageSetup: DocumentPageSetup }
 >({
   name: "pagination",
 
   addOptions() {
     return {
       enabled: true,
+      pageSetup: DEFAULT_PAGE_SETUP,
       onPageCountChange: undefined,
     };
   },
@@ -217,6 +269,23 @@ export const PaginationExtension = Extension.create<
   addStorage() {
     return {
       pageCount: 1,
+      pageSetup: this.options.pageSetup ?? DEFAULT_PAGE_SETUP,
+    };
+  },
+
+  addCommands() {
+    return {
+      setPaginationPageSetup:
+        (setup) =>
+        ({ tr, dispatch }) => {
+          this.storage.pageSetup = setup;
+          tr.setMeta(paginationPluginKey, { setupUpdated: true }).setMeta(
+            "addToHistory",
+            false
+          );
+          if (dispatch) dispatch(tr);
+          return true;
+        },
     };
   },
 
@@ -257,10 +326,12 @@ export const PaginationExtension = Extension.create<
 
           const recalculate = () => {
             if (destroyed || editorView.isDestroyed) return;
+            const setup = extensionStorage.pageSetup ?? DEFAULT_PAGE_SETUP;
+            const geometry = resolvePageGeometry(setup);
             const blocks = measureEditorBlocks(editorView);
-            const plan = computePaginationPlan(blocks);
+            const plan = computePaginationPlan(blocks, geometry.contentHeightPx);
             const endPos = editorView.state.doc.content.size;
-            const signature = buildPaginationSignature(plan, endPos);
+            const signature = buildPaginationSignature(plan, endPos, setup);
 
             if (signature === lastSignature) {
               return;
@@ -275,11 +346,17 @@ export const PaginationExtension = Extension.create<
             const decorations: Decoration[] = plan.breaks.map((breakSpec) =>
               Decoration.widget(
                 breakSpec.pos,
-                () => createPageBreakElement(breakSpec),
+                () =>
+                  createPageBreakElement(
+                    breakSpec,
+                    setup,
+                    geometry.marginYPx,
+                    plan.pageCount
+                  ),
                 {
                   side: -1,
                   ignoreSelection: true,
-                  key: `page-break-${breakSpec.pageNumber}-${breakSpec.pos}`,
+                  key: `page-break-${breakSpec.pageNumber}-${breakSpec.pos}-${setup.pageSize}-${setup.orientation}-${setup.marginPreset}`,
                 }
               )
             );
@@ -290,12 +367,14 @@ export const PaginationExtension = Extension.create<
                 () =>
                   createFinalPageSpacerElement(
                     plan.trailingPadPx,
-                    plan.pageCount
+                    plan.pageCount,
+                    setup,
+                    geometry.marginYPx
                   ),
                 {
                   side: 1,
                   ignoreSelection: true,
-                  key: `page-end-${plan.pageCount}-${Math.round(plan.trailingPadPx)}`,
+                  key: `page-end-${plan.pageCount}-${Math.round(plan.trailingPadPx)}-${setup.footerText}-${setup.showPageNumbers}`,
                 }
               )
             );
@@ -343,7 +422,12 @@ export const PaginationExtension = Extension.create<
           return {
             update(updatedView, prevState) {
               const docChanged = !updatedView.state.doc.eq(prevState.doc);
+              const meta = updatedView.state.doc === prevState.doc ? null : true;
+              void meta;
               if (docChanged) {
+                scheduleRecalculate();
+              } else {
+                // Also inspect last transaction indirectly via storage setup signature
                 scheduleRecalculate();
               }
             },

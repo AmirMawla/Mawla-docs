@@ -145,18 +145,14 @@
 /* Responsive horizontal page padding variable matching Page Sheets & Gaps */
 .mawlio-page-sheet {
   --page-pad-x: 24px;
-  padding: 96px var(--page-pad-x) 0;
+  --page-pad-y: 96px;
+  padding: var(--page-pad-y) var(--page-pad-x) 0;
 }
 
 @media (min-width: 640px) {
   .mawlio-page-sheet {
-    --page-pad-x: 56px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .mawlio-page-sheet {
-    --page-pad-x: 96px;
+    padding-left: var(--page-pad-x, 56px);
+    padding-right: var(--page-pad-x, 56px);
   }
 }
 
@@ -219,6 +215,45 @@
   letter-spacing: 0.01em;
   color: var(--muted-foreground);
   opacity: 0.65;
+}
+
+.mawlio-page-header {
+  padding: 1.25rem var(--page-pad-x) 0;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mawlio-page-footer {
+  position: absolute;
+  left: var(--page-pad-x);
+  right: var(--page-pad-x);
+  bottom: 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  opacity: 0.72;
+}
+
+.mawlio-search-match {
+  background-color: rgba(250, 204, 21, 0.35);
+  border-radius: 2px;
+}
+
+.mawlio-search-match--active {
+  background-color: rgba(249, 115, 22, 0.55);
+  outline: 1.5px solid #ea580c;
+  border-radius: 2px;
 }
 
 /* Minimal, sleek image-only live remote collaborator carets & selections */

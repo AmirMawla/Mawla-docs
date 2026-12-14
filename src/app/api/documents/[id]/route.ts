@@ -28,6 +28,7 @@ export const PATCH = withErrorHandler<{ id: string }>(
     const body = (await request.json().catch(() => null)) as {
       title?: unknown;
       content?: unknown;
+      pageSetup?: unknown;
       createSnapshot?: unknown;
       summary?: unknown;
     } | null;
@@ -41,6 +42,12 @@ export const PATCH = withErrorHandler<{ id: string }>(
     if (body.content !== undefined && typeof body.content !== "string") {
       throw new ValidationError("content must be a string");
     }
+    if (
+      body.pageSetup !== undefined &&
+      (typeof body.pageSetup !== "object" || body.pageSetup === null)
+    ) {
+      throw new ValidationError("pageSetup must be an object");
+    }
     if (body.summary !== undefined && typeof body.summary !== "string") {
       throw new ValidationError("summary must be a string");
     }
@@ -50,6 +57,10 @@ export const PATCH = withErrorHandler<{ id: string }>(
       userId: user.id,
       title: body.title,
       content: body.content,
+      pageSetup:
+        body.pageSetup !== undefined
+          ? (body.pageSetup as Record<string, unknown>)
+          : undefined,
       createSnapshot: body.createSnapshot === true,
       summary: body.summary,
     });

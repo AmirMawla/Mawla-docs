@@ -4,8 +4,11 @@ import {
   FileDown,
   FileText,
   History,
+  ListTree,
   MessageSquare,
   MoreHorizontal,
+  Search,
+  Settings2,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { PresenceDTO, Role, ShareDTO, UserDTO } from "@/domain/types";
@@ -44,6 +47,10 @@ interface EditorHeaderActionsProps {
   openCommentsCount: number;
   isCommentsOpen: boolean;
   onToggleComments: () => void;
+  isOutlineOpen?: boolean;
+  onToggleOutline?: () => void;
+  onOpenFind?: () => void;
+  onOpenPageSetup?: () => void;
   onOpenHistory: () => void;
   getHtml: () => string;
   onSharesChanged: (shares: ShareDTO[]) => void;
@@ -65,6 +72,10 @@ export function EditorHeaderActions({
   openCommentsCount,
   isCommentsOpen,
   onToggleComments,
+  isOutlineOpen = false,
+  onToggleOutline,
+  onOpenFind,
+  onOpenPageSetup,
   onOpenHistory,
   getHtml,
   onSharesChanged,
@@ -77,6 +88,47 @@ export function EditorHeaderActions({
       />
 
       <div className="hidden items-center gap-1 md:flex">
+        {onToggleOutline && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant={isOutlineOpen ? "secondary" : "ghost"}
+                  size="icon-sm"
+                  aria-label="Toggle document outline"
+                  aria-pressed={isOutlineOpen}
+                  onClick={onToggleOutline}
+                  className="size-8 text-muted-foreground hover:text-foreground"
+                />
+              }
+            >
+              <ListTree className="size-4" />
+            </TooltipTrigger>
+            <TooltipContent>Document outline</TooltipContent>
+          </Tooltip>
+        )}
+
+        {onOpenFind && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Find and replace"
+                  onClick={onOpenFind}
+                  className="size-8 text-muted-foreground hover:text-foreground"
+                />
+              }
+            >
+              <Search className="size-4" />
+            </TooltipTrigger>
+            <TooltipContent>Find &amp; replace (⌘F)</TooltipContent>
+          </Tooltip>
+        )}
+
         <Tooltip>
           <TooltipTrigger
             render={
@@ -162,6 +214,24 @@ export function EditorHeaderActions({
               <History className="size-3.5 text-muted-foreground" />
               Version history
             </DropdownMenuItem>
+            {onOpenFind && (
+              <DropdownMenuItem
+                onClick={onOpenFind}
+                className="cursor-pointer gap-2"
+              >
+                <Search className="size-3.5 text-muted-foreground" />
+                Find &amp; replace
+              </DropdownMenuItem>
+            )}
+            {onOpenPageSetup && (
+              <DropdownMenuItem
+                onClick={onOpenPageSetup}
+                className="cursor-pointer gap-2"
+              >
+                <Settings2 className="size-3.5 text-muted-foreground" />
+                Page setup
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => {

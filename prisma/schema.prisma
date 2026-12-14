@@ -96,10 +96,11 @@ model PasswordResetToken {
 }
 
 model Document {
-  id        String   @id @default(cuid())
-  title     String   @default("Untitled Document")
-  content   String   @db.Text
-  ownerId   String
+  id            String   @id @default(cuid())
+  title         String   @default("Untitled Document")
+  content       String   @db.Text
+  pageSetupJson String?  @db.Text
+  ownerId       String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

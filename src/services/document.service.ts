@@ -1,3 +1,7 @@
+import {
+  sanitizePageSetup,
+  type DocumentPageSetup,
+} from "@/domain/page-setup";
 import { NotFoundError, ValidationError } from "@/domain/errors/app.errors";
 import {
   assertCanDelete,
@@ -114,6 +118,7 @@ export class DocumentService {
     userId: string;
     title?: string;
     content?: string;
+    pageSetup?: Partial<DocumentPageSetup>;
     createSnapshot?: boolean;
     summary?: string;
   }): Promise<{
@@ -147,9 +152,22 @@ export class DocumentService {
         ? this.sanitizer.sanitize(input.content)
         : existing.content;
 
+    const nextPageSetupJson =
+      input.pageSetup !== undefined
+        ? JSON.stringify(
+            sanitizePageSetup({
+              ...(existing.pageSetup ?? {}),
+              ...input.pageSetup,
+            })
+          )
+        : undefined;
+
     const updatedDoc = await this.documentRepo.update(input.documentId, {
       title: nextTitle,
       content: nextContent,
+      ...(nextPageSetupJson !== undefined
+        ? { pageSetupJson: nextPageSetupJson }
+        : {}),
     });
 
     let createdVersion: VersionDTO | null = null;

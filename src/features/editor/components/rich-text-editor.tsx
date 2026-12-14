@@ -8,6 +8,11 @@ import {
   ReactNodeViewRenderer,
   useEditor,
 } from "@tiptap/react";
+import {
+  DEFAULT_PAGE_SETUP,
+  type DocumentPageSetup,
+  resolvePageGeometry,
+} from "@/domain/page-setup";
 import type * as Y from "yjs";
 import type { UserDTO } from "@/domain/types";
 import type {
@@ -40,6 +45,7 @@ interface RichTextEditorProps {
   restoreEvent: { key: number; content: string } | null;
   canEdit: boolean;
   spellCheck?: boolean;
+  pageSetup?: DocumentPageSetup;
   currentUser: UserDTO | null;
   ydoc: Y.Doc | null;
   provider: CollabProviderLike | null;
@@ -105,9 +111,20 @@ export function RichTextEditor(props: RichTextEditorProps) {
     ydoc && provider && currentUser && !wsFallbackSolo && !waitingViewerSeed
   );
 
+  const pageGeometry = useMemo(
+    () => resolvePageGeometry(props.pageSetup ?? DEFAULT_PAGE_SETUP),
+    [props.pageSetup]
+  );
+
   if (!canUseCollab && !wsFallbackSolo && !waitingViewerSeed) {
     return (
-      <div className="print-document-container mawlio-page-sheet mx-auto min-h-[1056px] w-full max-w-[816px] rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] shadow-[var(--doc-paper-shadow)]">
+      <div
+        style={{
+          maxWidth: `${pageGeometry.pageWidthPx}px`,
+          minHeight: `${pageGeometry.pageHeightPx}px`,
+        }}
+        className="print-document-container mawlio-page-sheet mx-auto w-full rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] shadow-[var(--doc-paper-shadow)]"
+      >
         <div className="space-y-4 py-2">
           <div className="h-8 w-2/3 animate-pulse rounded-md bg-muted/80" />
           <div className="h-4 w-full animate-pulse rounded bg-muted/70" />
@@ -120,6 +137,14 @@ export function RichTextEditor(props: RichTextEditorProps) {
 
   return (
     <div
+      style={
+        {
+          maxWidth: `${pageGeometry.pageWidthPx}px`,
+          minHeight: `${pageGeometry.pageHeightPx}px`,
+          "--page-pad-x": `${pageGeometry.marginXPx}px`,
+          "--page-pad-y": `${pageGeometry.marginYPx}px`,
+        } as React.CSSProperties
+      }
       onKeyDown={(e) => {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
           e.preventDefault();
@@ -128,7 +153,7 @@ export function RichTextEditor(props: RichTextEditorProps) {
           }
         }
       }}
-      className="print-document-container mawlio-page-sheet mx-auto min-h-[1056px] w-full max-w-[816px] rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] shadow-[var(--doc-paper-shadow)] transition-colors duration-150"
+      className="print-document-container mawlio-page-sheet mx-auto w-full rounded-lg border border-[var(--doc-paper-border)] bg-[var(--doc-paper)] shadow-[var(--doc-paper-shadow)] transition-colors duration-150"
     >
       <h1 className="print-document-title hidden">{title}</h1>
       <RichTextEditorInner
@@ -156,6 +181,7 @@ function RichTextEditorInner({
   restoreEvent,
   canEdit,
   spellCheck = true,
+  pageSetup = DEFAULT_PAGE_SETUP,
   currentUser,
   ydoc,
   provider,
@@ -321,6 +347,11 @@ function RichTextEditorInner({
     if (!editor) return;
     editor.view.dom.setAttribute("spellcheck", spellCheck ? "true" : "false");
   }, [editor, spellCheck]);
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.commands.setPaginationPageSetup(pageSetup);
+  }, [editor, pageSetup]);
 
   // Keep caret user info up-to-date when name or profile photo changes
   useEffect(() => {

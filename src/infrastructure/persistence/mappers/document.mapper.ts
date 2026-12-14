@@ -1,3 +1,4 @@
+import { parsePageSetupJson } from "@/domain/page-setup";
 import type {
   DocumentDetailDTO,
   DocumentDTO,
@@ -25,6 +26,7 @@ export interface RawPrismaDocument {
   id: string;
   title: string;
   content: string;
+  pageSetupJson?: string | null;
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -57,6 +59,7 @@ export function mapDocumentToDTO(raw: RawPrismaDocument): DocumentDTO {
     id: raw.id,
     title: raw.title,
     content: raw.content,
+    pageSetup: parsePageSetupJson(raw.pageSetupJson),
     ownerId: raw.ownerId,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,

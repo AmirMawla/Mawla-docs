@@ -14,6 +14,13 @@ export function countWordsAndChars(text: string): TextStats {
   return { words, characters };
 }
 
+export function formatReadingTime(words: number): string {
+  if (words <= 0) return "0 min read";
+  if (words < 200) return "< 1 min read";
+  const minutes = Math.ceil(words / 200);
+  return `${minutes} min read`;
+}
+
 export function validateDocumentTitle(
   rawTitle: string
 ): { valid: true; title: string } | { valid: false; error: string } {
