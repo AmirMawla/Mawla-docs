@@ -1,6 +1,7 @@
 import { ImageKitStorageService } from "@/infrastructure/media/imagekit-storage.service";
 import { AmqpsEmailPublisher } from "@/infrastructure/messaging/amqps-email.publisher";
 import { NodemailerEmailSender } from "@/infrastructure/messaging/nodemailer-email.sender";
+import { PrismaCollabRepository } from "@/infrastructure/persistence/repositories/prisma-collab.repository";
 import { PrismaCommentRepository } from "@/infrastructure/persistence/repositories/prisma-comment.repository";
 import { PrismaDocumentImageRepository } from "@/infrastructure/persistence/repositories/prisma-document-image.repository";
 import { PrismaDocumentRepository } from "@/infrastructure/persistence/repositories/prisma-document.repository";
@@ -12,6 +13,7 @@ import { PrismaUserRepository } from "@/infrastructure/persistence/repositories/
 import { PrismaVersionRepository } from "@/infrastructure/persistence/repositories/prisma-version.repository";
 import { SanitizeHtmlContentSanitizer } from "@/infrastructure/security/sanitize-html.sanitizer";
 import { AuthService } from "@/services/auth.service";
+import { CollabSyncService } from "@/services/collab-sync.service";
 import { CollaborationService } from "@/services/collaboration.service";
 import { DocumentService } from "@/services/document.service";
 import { HealthService } from "@/services/health.service";
@@ -33,6 +35,7 @@ const shareRepository = new PrismaShareRepository();
 const versionRepository = new PrismaVersionRepository();
 const commentRepository = new PrismaCommentRepository();
 const presenceRepository = new PrismaPresenceRepository();
+const collabRepository = new PrismaCollabRepository();
 const healthRepository = new PrismaHealthRepository();
 const contentSanitizer = new SanitizeHtmlContentSanitizer();
 
@@ -80,4 +83,8 @@ export const collaborationService = new CollaborationService(
   documentRepository,
   commentRepository,
   presenceRepository
+);
+export const collabSyncService = new CollabSyncService(
+  documentRepository,
+  collabRepository
 );

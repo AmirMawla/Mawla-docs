@@ -119,3 +119,42 @@ export interface DocumentDetailDTO extends DocumentDTO {
   comments: CommentDTO[];
   versions: VersionDTO[];
 }
+
+export interface CollabUpdateDTO {
+  seq: number;
+  clientId: string;
+  actorId: string;
+  updateBase64: string;
+}
+
+export interface CollabAwarenessDTO {
+  userId: string;
+  clientId: string;
+  awarenessBase64: string;
+}
+
+export interface CollabSyncInput {
+  documentId: string;
+  userId: string;
+  clientId: string;
+  epoch: number;
+  sinceSeq: number;
+  updateBase64?: string;
+  awarenessBase64?: string;
+  isSeed?: boolean;
+}
+
+export interface CollabSyncResultDTO {
+  epoch: number;
+  seeded: boolean;
+  canSeed: boolean;
+  latestSeq: number;
+  compactedSeq: number;
+  snapshotBase64: string | null;
+  updates: CollabUpdateDTO[];
+  awareness: CollabAwarenessDTO[];
+  collaborators: PresenceDTO[];
+  effectiveRole: Role;
+  title: string;
+  updatedAt: Date;
+}

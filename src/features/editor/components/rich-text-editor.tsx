@@ -8,10 +8,12 @@ import {
   ReactNodeViewRenderer,
   useEditor,
 } from "@tiptap/react";
-import type { WebsocketProvider } from "y-websocket";
 import type * as Y from "yjs";
 import type { UserDTO } from "@/domain/types";
-import type { CollabConnectionStatus } from "@/features/collaboration";
+import type {
+  CollabConnectionStatus,
+  CollabProviderLike,
+} from "@/features/collaboration";
 import { ResizableImageNode } from "@/features/editor/components/resizable-image-node";
 import {
   createEditorExtensions,
@@ -28,7 +30,7 @@ interface RichTextEditorProps {
   canEdit: boolean;
   currentUser: UserDTO | null;
   ydoc: Y.Doc | null;
-  provider: WebsocketProvider | null;
+  provider: CollabProviderLike | null;
   wsStatus: CollabConnectionStatus;
   isSynced: boolean;
   roomSeedState: { seeded: boolean; canSeed: boolean } | null;
@@ -57,37 +59,35 @@ export function RichTextEditor(props: RichTextEditorProps) {
 
   const [wsFallbackSolo, setWsFallbackSolo] = useState(false);
   const wsStatusRef = useRef(wsStatus);
+  const providerRef = useRef(provider);
   const hasYjsContentRef = useRef(hasYjsContent);
   wsStatusRef.current = wsStatus;
+  providerRef.current = provider;
   hasYjsContentRef.current = hasYjsContent;
 
-  // Use collaborative Yjs mode once connected or syncing;
-  // if WS is disabled or fails to respond briefly, fall back cleanly to solo editor mode.
+  // Stay in collaborative Yjs mode whenever an active provider (WebSocket or HTTP) is mounted;
+  // fall back to solo mode only if no collab provider could be established.
   useEffect(() => {
     setWsFallbackSolo(false);
-    if (process.env.NEXT_PUBLIC_COLLAB_WS_ENABLED === "false") {
-      setWsFallbackSolo(true);
-      return;
-    }
-    if (wsStatus === "connected" || hasYjsContent) {
+    if (provider && (wsStatus === "connected" || wsStatus === "connecting" || hasYjsContent)) {
       return;
     }
     const timer = setTimeout(() => {
-      if (wsStatusRef.current !== "connected" && !hasYjsContentRef.current) {
+      if (!providerRef.current && wsStatusRef.current !== "connected" && !hasYjsContentRef.current) {
         setWsFallbackSolo(true);
       }
-    }, 2500);
+    }, 3500);
     return () => clearTimeout(timer);
-  }, [documentId, wsStatus, hasYjsContent]);
+  }, [documentId, provider, wsStatus, hasYjsContent]);
 
-  // If a VIEWER opens before any EDITOR has seeded the Yjs room, render the
-  // read-only baseline HTML cleanly until an editor joins and populates Yjs.
+  // If a peer opens before the seed holder finishes uploading initialContent into Yjs,
+  // render the read-only baseline HTML cleanly until the seed update arrives.
   const waitingViewerSeed =
-    !canEdit &&
     wsStatus === "connected" &&
     !hasYjsContent &&
     roomSeedState !== null &&
-    !roomSeedState.seeded;
+    !roomSeedState.seeded &&
+    (!canEdit || !roomSeedState.canSeed);
 
   const canUseCollab = Boolean(
     ydoc && provider && currentUser && !wsFallbackSolo && !waitingViewerSeed
@@ -121,9 +121,12 @@ export function RichTextEditor(props: RichTextEditorProps) {
       <h1 className="print-document-title hidden">{title}</h1>
       <RichTextEditorInner
         key={
-          canUseCollab ? `${documentId}:collab` : `${documentId}:solo`
+          canUseCollab
+            ? `${documentId}:collab:${ydoc?.guid ?? "active"}`
+            : `${documentId}:solo`
         }
         {...props}
+        canEdit={waitingViewerSeed ? false : canEdit}
         useCollab={canUseCollab}
       />
     </div>

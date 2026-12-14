@@ -5,7 +5,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
 import type { AnyExtension } from "@tiptap/core";
 import type * as Y from "yjs";
-import type { WebsocketProvider } from "y-websocket";
+import type * as awarenessProtocol from "y-protocols/awareness";
 import { PaginationExtension } from "@/lib/tiptap/pagination-extension";
 
 export type DocumentImageAlign = "left" | "center" | "right";
@@ -70,7 +70,7 @@ export interface CreateEditorExtensionsOptions {
   onPageCountChange?: (pageCount: number) => void;
   collaboration?: {
     doc: Y.Doc;
-    provider: WebsocketProvider;
+    provider: { awareness: awarenessProtocol.Awareness };
     user: CollaborationExtensionUser;
   } | null;
 }

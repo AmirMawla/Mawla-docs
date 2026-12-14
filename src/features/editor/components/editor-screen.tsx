@@ -38,12 +38,14 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
     currentUser,
     document,
     effectiveRole,
+    wsCollabAvailable,
     screenState,
     errorMessage,
     contentSyncKey,
     restoreEvent,
     accessRevokedNotice,
     retryLoad,
+    refreshDocumentSilently,
     handleAccessRevoked,
     handleSharesChanged,
     handleLiveRoleSync,
@@ -112,6 +114,9 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
       if (event.type === "version-restored") {
         if (event.actorId !== currentUser?.id) {
           applyRemoteTitle(event.title, event.updatedAt);
+          if (event.content === "") {
+            void refreshDocumentSilently();
+          }
           toast.info("Document restored to a previous version.");
         }
         return;
@@ -148,6 +153,7 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
       handleAccessLost,
       handleLiveRoleSync,
       refreshComments,
+      refreshDocumentSilently,
       refreshMetadata,
       syncRemoteBaseline,
     ]
@@ -157,28 +163,30 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
     ydoc,
     provider,
     wsStatus,
+    syncMode,
     isSynced,
     roomSeedState,
     hasYjsContent,
-    collaborators: wsCollaborators,
+    collaborators: liveCollaborators,
     markTyping,
   } = useRealtimeDocument({
     documentId,
     currentUser,
     enabled: isReady,
+    wsAvailable: wsCollabAvailable,
     onControlEvent: handleControlEvent,
   });
 
   const { collaborators: pollingCollaborators } = useDocumentPresence({
     documentId,
     activeUserId: currentUser?.id ?? null,
-    enabled: isReady && wsStatus === "disconnected",
+    enabled: isReady && syncMode === "none" && wsStatus === "disconnected",
     onRoleChanged: handleLiveRoleSync,
     onAccessLost: handleAccessLost,
   });
 
   const collaborators =
-    wsStatus === "connected" ? wsCollaborators : pollingCollaborators;
+    syncMode !== "none" ? liveCollaborators : pollingCollaborators;
 
   const getCurrentHtml = useCallback(() => {
     return editor?.getHTML() ?? document?.content ?? "";

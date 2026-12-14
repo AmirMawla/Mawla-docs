@@ -2,14 +2,22 @@ import { NextResponse } from "next/server";
 import { ValidationError } from "@/domain/errors/app.errors";
 import { withErrorHandler } from "@/lib/api-handler";
 import { getCurrentUser } from "@/lib/auth";
-import { broadcastDocControl } from "@/lib/collab-events";
+import { broadcastDocControl, isCollabHubRegistered } from "@/lib/collab-events";
 import { documentService } from "@/lib/container";
 
 export const GET = withErrorHandler<{ id: string }>(async (request, context) => {
   const { id } = await context.params;
   const user = await getCurrentUser(request);
   const result = await documentService.getDetail(id, user.id);
-  return NextResponse.json(result);
+  const wsCollabAvailable =
+    process.env.NEXT_PUBLIC_COLLAB_WS_ENABLED !== "false" &&
+    (isCollabHubRegistered() ||
+      Boolean(process.env.NEXT_PUBLIC_COLLAB_WS_URL?.trim()));
+
+  return NextResponse.json({
+    ...result,
+    wsCollabAvailable,
+  });
 });
 
 export const PATCH = withErrorHandler<{ id: string }>(

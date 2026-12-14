@@ -1,4 +1,5 @@
 import type {
+  CollabSyncResultDTO,
   CommentDTO,
   DocumentDetailDTO,
   DocumentDTO,
@@ -110,9 +111,11 @@ export const documentsApi = {
   },
 
   getById: (id: string) =>
-    requestJson<{ document: DocumentDetailDTO; effectiveRole: Role }>(
-      `/api/documents/${id}`
-    ),
+    requestJson<{
+      document: DocumentDetailDTO;
+      effectiveRole: Role;
+      wsCollabAvailable?: boolean;
+    }>(`/api/documents/${id}`),
 
   update: (
     id: string,
@@ -220,6 +223,39 @@ export const presenceApi = {
         signal,
       }
     ),
+};
+
+export interface CollabSyncRequestPayload {
+  clientId: string;
+  epoch: number;
+  sinceSeq: number;
+  updateBase64?: string;
+  awarenessBase64?: string;
+  isSeed?: boolean;
+}
+
+export const collabApi = {
+  sync: (
+    documentId: string,
+    payload: CollabSyncRequestPayload,
+    signal?: AbortSignal
+  ) =>
+    requestJson<CollabSyncResultDTO>(
+      `/api/documents/${documentId}/collab/sync`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+        signal,
+      }
+    ),
+
+  leave: (documentId: string, clientId: string, keepalive = false) => {
+    const params = new URLSearchParams({ clientId });
+    return fetch(`/api/documents/${documentId}/collab/sync?${params.toString()}`, {
+      method: "DELETE",
+      keepalive,
+    }).catch(() => undefined);
+  },
 };
 
 export const usersApi = {

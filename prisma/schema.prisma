@@ -107,8 +107,11 @@ model Document {
   shares   DocumentShare[]
   versions DocumentVersion[]
   comments Comment[]
-  presence DocumentPresence[]
-  images   DocumentImage[]
+  presence        DocumentPresence[]
+  images          DocumentImage[]
+  collabSnapshot  DocumentCollabSnapshot?
+  collabUpdates   DocumentCollabUpdate[]
+  collabAwareness DocumentCollabAwareness[]
 
   @@index([ownerId])
   @@map("documents")
@@ -192,4 +195,49 @@ model DocumentPresence {
   @@index([documentId])
   @@index([userId])
   @@map("document_presence")
+}
+
+model DocumentCollabSnapshot {
+  documentId     String    @id
+  epoch          Int       @default(1)
+  seeded         Boolean   @default(false)
+  seedClientId   String?
+  seedLeaseUntil DateTime?
+  stateBase64    String    @default("") @db.Text
+  compactedSeq   Int       @default(0)
+  updatedAt      DateTime  @updatedAt
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@map("document_collab_snapshots")
+}
+
+model DocumentCollabUpdate {
+  seq          Int      @id @default(autoincrement())
+  documentId   String
+  actorId      String
+  clientId     String
+  epoch        Int      @default(1)
+  updateBase64 String   @db.Text
+  createdAt    DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, epoch, seq])
+  @@map("document_collab_updates")
+}
+
+model DocumentCollabAwareness {
+  id              String   @id @default(cuid())
+  documentId      String
+  userId          String
+  clientId        String
+  awarenessBase64 String   @db.Text
+  updatedAt       DateTime @updatedAt
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, clientId])
+  @@index([documentId, updatedAt])
+  @@map("document_collab_awareness")
 }

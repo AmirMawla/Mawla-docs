@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { withErrorHandler } from "@/lib/api-handler";
 import { getCurrentUser } from "@/lib/auth";
 import { broadcastDocControl } from "@/lib/collab-events";
-import { documentService } from "@/lib/container";
+import { collabSyncService, documentService } from "@/lib/container";
 
 export const POST = withErrorHandler<{ id: string; versionId: string }>(
   async (request, context) => {
@@ -14,6 +14,8 @@ export const POST = withErrorHandler<{ id: string; versionId: string }>(
       versionId,
       userId: user.id,
     });
+
+    await collabSyncService.resetDocumentCollab(id);
 
     broadcastDocControl(id, {
       type: "version-restored",

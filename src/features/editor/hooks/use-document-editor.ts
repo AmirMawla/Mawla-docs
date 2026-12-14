@@ -40,6 +40,9 @@ export function useDocumentEditor(documentId: string) {
   const [effectiveRole, setEffectiveRole] = useState<Role | null>(null);
   const [screenState, setScreenState] = useState<EditorScreenState>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [wsCollabAvailable, setWsCollabAvailable] = useState<boolean | null>(
+    null
+  );
   const [contentSyncKey, setContentSyncKey] = useState(0);
   const [restoreEvent, setRestoreEvent] = useState<{
     key: number;
@@ -61,6 +64,11 @@ export function useDocumentEditor(documentId: string) {
 
       setDocument(data.document);
       setEffectiveRole(data.effectiveRole);
+      setWsCollabAvailable(
+        typeof data.wsCollabAvailable === "boolean"
+          ? data.wsCollabAvailable
+          : false
+      );
       setScreenState("ready");
       setContentSyncKey((prev) => prev + 1);
     } catch (err) {
@@ -242,16 +250,28 @@ export function useDocumentEditor(documentId: string) {
     [applySavedDocument, document, handleAccessRevoked]
   );
 
+  const refreshDocumentSilently = useCallback(async () => {
+    try {
+      const data = await documentsApi.getById(documentId);
+      setDocument(data.document);
+      setEffectiveRole(data.effectiveRole);
+    } catch {
+      // Ignore silent refresh error
+    }
+  }, [documentId]);
+
   return {
     currentUser,
     document,
     effectiveRole,
+    wsCollabAvailable,
     screenState,
     errorMessage,
     contentSyncKey,
     restoreEvent,
     accessRevokedNotice,
     retryLoad: fetchDocument,
+    refreshDocumentSilently,
     handleAccessRevoked,
     handleSharesChanged,
     handleLiveRoleSync,

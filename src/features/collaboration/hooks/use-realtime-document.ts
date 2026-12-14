@@ -5,6 +5,11 @@ import * as decoding from "lib0/decoding";
 import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
 import type { PresenceDTO, UserDTO } from "@/domain/types";
+import {
+  type CollabConnectionStatus,
+  type CollabProviderLike,
+  HttpCollabProvider,
+} from "@/features/collaboration/providers/http-collab-provider";
 import type { LivePresenceCollaborator } from "@/features/collaboration/utils/presence-helpers";
 import {
   type RealtimeDocControlEvent,
@@ -12,12 +17,11 @@ import {
   WS_MESSAGE_CONTROL,
 } from "@/lib/collab-events";
 
-export type CollabConnectionStatus =
-  | "connecting"
-  | "connected"
-  | "disconnected";
+export type { CollabConnectionStatus, CollabProviderLike };
+export type CollabSyncMode = "websocket" | "http" | "none";
 
 const TYPING_TIMEOUT_MS = 2500;
+const WS_CONNECT_TIMEOUT_MS = 3200;
 
 interface AwarenessUserState {
   id?: string;
@@ -32,11 +36,13 @@ interface UseRealtimeDocumentOptions {
   documentId: string;
   currentUser: UserDTO | null;
   enabled: boolean;
+  wsAvailable: boolean | null;
   onControlEvent?: (event: RealtimeDocControlEvent) => void;
 }
 
 function buildPresenceFromAwareness(
-  provider: WebsocketProvider,
+  provider: CollabProviderLike,
+  fallbackPresence: PresenceDTO[],
   nowMs: number
 ): LivePresenceCollaborator[] {
   const states = provider.awareness.getStates();
@@ -66,17 +72,36 @@ function buildPresenceFromAwareness(
     }
   });
 
+  for (const person of fallbackPresence) {
+    if (!byUser.has(person.id)) {
+      byUser.set(person.id, { ...person, isTyping: false });
+    }
+  }
+
   return Array.from(byUser.values());
+}
+
+function resolveWsEndpoint(): string {
+  const explicit = process.env.NEXT_PUBLIC_COLLAB_WS_URL?.trim();
+  if (explicit) {
+    return explicit.replace(/\/+$/, "");
+  }
+  const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${wsProtocol}//${window.location.host}${WS_COLLAB_BASE_PATH}`;
 }
 
 export function useRealtimeDocument({
   documentId,
   currentUser,
   enabled,
+  wsAvailable,
   onControlEvent,
 }: UseRealtimeDocumentOptions) {
   const [wsStatus, setWsStatus] =
     useState<CollabConnectionStatus>("disconnected");
+  const [syncMode, setSyncMode] = useState<CollabSyncMode>("none");
+  const [wsTimedOut, setWsTimedOut] = useState(false);
+  const [roomEpochReset, setRoomEpochReset] = useState(0);
   const [isSynced, setIsSynced] = useState(false);
   const [roomSeedState, setRoomSeedState] = useState<{
     seeded: boolean;
@@ -89,7 +114,7 @@ export function useRealtimeDocument({
   const [sessionState, setSessionState] = useState<{
     docId: string;
     ydoc: Y.Doc;
-    provider: WebsocketProvider;
+    provider: CollabProviderLike;
   } | null>(null);
 
   const onControlEventRef = useRef(onControlEvent);
@@ -98,54 +123,118 @@ export function useRealtimeDocument({
   const userRef = useRef(currentUser);
   userRef.current = currentUser;
 
+  const fallbackPresenceRef = useRef<PresenceDTO[]>([]);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const providerRef = useRef<WebsocketProvider | null>(null);
+  const providerRef = useRef<CollabProviderLike | null>(null);
+
+  const resetRealtimeRoom = useCallback(() => {
+    setRoomEpochReset((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
-    const wsDisabled =
+    setWsTimedOut(false);
+  }, [documentId, wsAvailable]);
+
+  useEffect(() => {
+    const wsExplicitlyDisabled =
       process.env.NEXT_PUBLIC_COLLAB_WS_ENABLED === "false";
 
-    if (!enabled || !currentUser?.id || typeof window === "undefined" || wsDisabled) {
+    if (
+      !enabled ||
+      !currentUser?.id ||
+      wsAvailable === null ||
+      typeof window === "undefined"
+    ) {
       setSessionState(null);
       providerRef.current = null;
+      fallbackPresenceRef.current = [];
       setCollaborators([]);
       setIsSynced(false);
       setRoomSeedState(null);
       setHasYjsContent(false);
       setWsStatus("disconnected");
+      setSyncMode("none");
       return;
     }
 
+    const shouldUseWs = wsAvailable && !wsTimedOut && !wsExplicitlyDisabled;
+    const activeMode: CollabSyncMode = shouldUseWs ? "websocket" : "http";
+    setSyncMode(activeMode);
+
     const ydoc = new Y.Doc();
-    const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${wsProtocol}//${window.location.host}${WS_COLLAB_BASE_PATH}`;
+    let provider: CollabProviderLike;
+    let wsFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let connectedViaWs = false;
 
-    const provider = new WebsocketProvider(wsUrl, documentId, ydoc, {
-      connect: false,
-      disableBc: false,
-      maxBackoffTime: 3000,
-    });
-
-    // Register custom server control frame handler before opening the socket
-    provider.messageHandlers[WS_MESSAGE_CONTROL] = (
-      _encoder,
-      decoder
-    ) => {
-      try {
-        const rawJson = decoding.readVarString(decoder);
-        const event = JSON.parse(rawJson) as RealtimeDocControlEvent;
-        if (event.type === "room-init") {
-          setRoomSeedState({ seeded: event.seeded, canSeed: event.canSeed });
-          if (event.seeded) {
-            setHasYjsContent(true);
-          }
-          return;
+    const handleIncomingControl = (event: RealtimeDocControlEvent) => {
+      if (event.type === "room-init") {
+        setRoomSeedState({ seeded: event.seeded, canSeed: event.canSeed });
+        if (event.seeded) {
+          setHasYjsContent(true);
         }
-        onControlEventRef.current?.(event);
-      } catch {
-        // Ignore malformed control payload
+        return;
       }
+      if (
+        event.type === "version-restored" &&
+        activeMode === "http" &&
+        event.content === ""
+      ) {
+        onControlEventRef.current?.(event);
+        setRoomEpochReset((prev) => prev + 1);
+        return;
+      }
+      onControlEventRef.current?.(event);
     };
+
+    const syncAwarenessList = () => {
+      const list = buildPresenceFromAwareness(
+        provider,
+        fallbackPresenceRef.current,
+        Date.now()
+      );
+      setCollaborators(list);
+    };
+
+    if (shouldUseWs) {
+      const wsProvider = new WebsocketProvider(
+        resolveWsEndpoint(),
+        documentId,
+        ydoc,
+        {
+          connect: false,
+          disableBc: false,
+          maxBackoffTime: 3000,
+        }
+      );
+
+      wsProvider.messageHandlers[WS_MESSAGE_CONTROL] = (
+        _encoder,
+        decoder
+      ) => {
+        try {
+          const rawJson = decoding.readVarString(decoder);
+          const event = JSON.parse(rawJson) as RealtimeDocControlEvent;
+          handleIncomingControl(event);
+        } catch {
+          // Ignore malformed control payload
+        }
+      };
+
+      provider = wsProvider;
+      wsFallbackTimer = setTimeout(() => {
+        if (!connectedViaWs) {
+          setWsTimedOut(true);
+        }
+      }, WS_CONNECT_TIMEOUT_MS);
+    } else {
+      provider = new HttpCollabProvider(documentId, ydoc, {
+        onControlEvent: handleIncomingControl,
+        onPresenceFallback: (presenceList) => {
+          fallbackPresenceRef.current = presenceList;
+          syncAwarenessList();
+        },
+      });
+    }
 
     const syncDocPopulation = () => {
       const seeded =
@@ -161,11 +250,6 @@ export function useRealtimeDocument({
 
     ydoc.on("update", syncDocPopulation);
 
-    const syncAwarenessList = () => {
-      const list = buildPresenceFromAwareness(provider, Date.now());
-      setCollaborators(list);
-    };
-
     provider.awareness.setLocalStateField("user", {
       id: currentUser.id,
       name: currentUser.name,
@@ -177,6 +261,13 @@ export function useRealtimeDocument({
 
     const handleStatus = ({ status }: { status: CollabConnectionStatus }) => {
       setWsStatus(status);
+      if (status === "connected" && shouldUseWs) {
+        connectedViaWs = true;
+        if (wsFallbackTimer) {
+          clearTimeout(wsFallbackTimer);
+          wsFallbackTimer = null;
+        }
+      }
       if (status === "disconnected") {
         setIsSynced(false);
       }
@@ -219,12 +310,17 @@ export function useRealtimeDocument({
 
     setWsStatus("connecting");
     setIsSynced(false);
+    setRoomSeedState(null);
+    setHasYjsContent(false);
     provider.connect();
     providerRef.current = provider;
     setSessionState({ docId: documentId, ydoc, provider });
     syncAwarenessList();
 
     return () => {
+      if (wsFallbackTimer) {
+        clearTimeout(wsFallbackTimer);
+      }
       window.removeEventListener("pagehide", handlePageHide);
       window.removeEventListener("beforeunload", handlePageHide);
       clearInterval(typingDecayInterval);
@@ -247,11 +343,12 @@ export function useRealtimeDocument({
       provider.destroy();
       ydoc.destroy();
       providerRef.current = null;
+      fallbackPresenceRef.current = [];
       setSessionState(null);
     };
-    // Intentionally recreate room only on documentId, active user id, or enabled toggle
+    // Intentionally recreate room only on documentId, active user id, transport mode, epoch reset, or enabled toggle
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [documentId, currentUser?.id, enabled]);
+  }, [documentId, currentUser?.id, enabled, wsAvailable, wsTimedOut, roomEpochReset]);
 
   // Keep user display name / avatar synced in Awareness without reconnecting socket
   useEffect(() => {
@@ -326,11 +423,13 @@ export function useRealtimeDocument({
     ydoc: activeSession?.ydoc ?? null,
     provider: activeSession?.provider ?? null,
     wsStatus,
+    syncMode,
     isSynced,
     roomSeedState,
     hasYjsContent,
     collaborators:
       collaborators.length > 0 ? collaborators : fallbackUserPresence,
     markTyping,
+    resetRealtimeRoom,
   };
 }

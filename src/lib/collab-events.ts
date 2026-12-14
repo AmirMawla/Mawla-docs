@@ -73,6 +73,10 @@ export function registerCollabHub(bridge: CollabHubBridge): void {
   globalForCollab.__ajaiaCollabHub = bridge;
 }
 
+export function isCollabHubRegistered(): boolean {
+  return Boolean(globalForCollab.__ajaiaCollabHub);
+}
+
 export function broadcastDocControl(
   documentId: string,
   event: RealtimeDocControlEvent
