@@ -26,6 +26,8 @@ import { CodeBlockNode } from "@/features/editor/components/nodes/code-block-nod
 import { MathNodeView } from "@/features/editor/components/nodes/math-node";
 import { ToggleNodeView } from "@/features/editor/components/nodes/toggle-node";
 import { ResizableImageNode } from "@/features/editor/components/resizable-image-node";
+import { SelectionAiBar } from "@/features/editor/components/selection-ai-bar";
+import { SlashCommandMenu } from "@/features/editor/components/slash-command-menu";
 import { TableToolbar } from "@/features/editor/components/table-toolbar";
 import { CalloutNode } from "@/lib/tiptap/callout-extension";
 import {
@@ -52,6 +54,7 @@ interface RichTextEditorProps {
   comments?: CommentDTO[];
   activeCommentId?: string | null;
   onCommentHighlightClick?: (commentId: string) => void;
+  onAddInlineComment?: () => void;
   ydoc: Y.Doc | null;
   provider: CollabProviderLike | null;
   wsStatus: CollabConnectionStatus;
@@ -192,6 +195,7 @@ function RichTextEditorInner({
   comments = [],
   activeCommentId = null,
   onCommentHighlightClick,
+  onAddInlineComment,
   ydoc,
   provider,
   isSynced,
@@ -501,6 +505,12 @@ function RichTextEditorInner({
   return (
     <>
       <TableToolbar editor={editor} canEdit={canEdit} />
+      <SlashCommandMenu editor={editor} canEdit={canEdit} />
+      <SelectionAiBar
+        editor={editor}
+        canEdit={canEdit}
+        onAddInlineComment={onAddInlineComment}
+      />
       <EditorContent editor={editor} />
     </>
   );

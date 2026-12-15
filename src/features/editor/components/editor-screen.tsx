@@ -462,6 +462,7 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
             comments={comments}
             activeCommentId={activeCommentId}
             onCommentHighlightClick={handleSelectCommentThread}
+            onAddInlineComment={handleStartInlineComment}
             ydoc={ydoc}
             provider={provider}
             wsStatus={wsStatus}

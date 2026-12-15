@@ -405,3 +405,33 @@ export const mediaApi = {
       { method: "DELETE" }
     ),
 };
+
+export interface AiAssistClientRequest {
+  action:
+    | "rewrite"
+    | "grammar"
+    | "summarize"
+    | "expand"
+    | "tone"
+    | "translate"
+    | "outline"
+    | "table"
+    | "draft";
+  text: string;
+  prompt?: string;
+  tone?: "executive" | "friendly" | "concise" | "technical";
+  language?: "Arabic" | "Spanish" | "French" | "German";
+}
+
+export const aiApi = {
+  assist: (input: AiAssistClientRequest) =>
+    requestJson<{
+      action: AiAssistClientRequest["action"];
+      result: string;
+      isHtml: boolean;
+      provider: string;
+    }>("/api/ai/assist", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+};

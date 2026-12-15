@@ -13,6 +13,7 @@ import { PrismaShareRepository } from "@/infrastructure/persistence/repositories
 import { PrismaUserRepository } from "@/infrastructure/persistence/repositories/prisma-user.repository";
 import { PrismaVersionRepository } from "@/infrastructure/persistence/repositories/prisma-version.repository";
 import { SanitizeHtmlContentSanitizer } from "@/infrastructure/security/sanitize-html.sanitizer";
+import { AiAssistantService } from "@/services/ai-assistant.service";
 import { AuthService } from "@/services/auth.service";
 import { CollabSyncService } from "@/services/collab-sync.service";
 import { CollaborationService } from "@/services/collaboration.service";
@@ -96,3 +97,4 @@ export const collabSyncService = new CollabSyncService(
   documentRepository,
   collabRepository
 );
+export const aiAssistantService = new AiAssistantService(contentSanitizer);

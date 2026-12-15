@@ -34,6 +34,7 @@ import type {
   VersionSummaryDTO,
 } from "@/domain/types";
 import { SanitizeHtmlContentSanitizer } from "@/infrastructure/security/sanitize-html.sanitizer";
+import { AiAssistantService } from "@/services/ai-assistant.service";
 import { AuthService } from "@/services/auth.service";
 import { CollaborationService } from "@/services/collaboration.service";
 import { DocumentService } from "@/services/document.service";
@@ -972,6 +973,7 @@ export function buildServices(store = new InMemoryStore()) {
     presenceRepo
   );
   const healthService = new HealthService(healthRepo);
+  const aiAssistantService = new AiAssistantService(sanitizer);
 
   return {
     store,
@@ -995,5 +997,6 @@ export function buildServices(store = new InMemoryStore()) {
     importService,
     collaborationService,
     healthService,
+    aiAssistantService,
   };
 }
