@@ -15,12 +15,14 @@ import {
 
 interface DeleteDocumentDialogProps {
   document: DocumentListItemDTO | null;
+  permanent?: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (id: string) => Promise<boolean>;
+  onConfirm: (id: string, permanent?: boolean) => Promise<boolean>;
 }
 
 export function DeleteDocumentDialog({
   document,
+  permanent = false,
   onOpenChange,
   onConfirm,
 }: DeleteDocumentDialogProps) {
@@ -29,7 +31,7 @@ export function DeleteDocumentDialog({
   async function handleDelete() {
     if (!document || isDeleting) return;
     setIsDeleting(true);
-    const ok = await onConfirm(document.id);
+    const ok = await onConfirm(document.id, permanent);
     setIsDeleting(false);
     if (ok) {
       onOpenChange(false);
@@ -40,14 +42,28 @@ export function DeleteDocumentDialog({
     <Dialog open={document !== null} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Delete document</DialogTitle>
+          <DialogTitle>
+            {permanent ? "Delete document forever" : "Move document to Trash"}
+          </DialogTitle>
           <DialogDescription>
-            Are you sure you want to delete{" "}
-            <span className="font-semibold text-foreground">
-              &ldquo;{document?.title}&rdquo;
-            </span>
-            ? This action cannot be undone and removes all versions and
-            comments.
+            {permanent ? (
+              <>
+                Are you sure you want to permanently delete{" "}
+                <span className="font-semibold text-foreground">
+                  &ldquo;{document?.title}&rdquo;
+                </span>
+                ? This action cannot be undone and removes all versions and
+                comments.
+              </>
+            ) : (
+              <>
+                Move{" "}
+                <span className="font-semibold text-foreground">
+                  &ldquo;{document?.title}&rdquo;
+                </span>{" "}
+                to Trash? You can restore it anytime from the Trash tab.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 

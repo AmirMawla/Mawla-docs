@@ -25,12 +25,16 @@ import { PRISMA_USER_SELECT } from "@/infrastructure/persistence/mappers/user.ma
 export class PrismaDocumentRepository implements IDocumentRepository {
   async findOwnedByUser(userId: string): Promise<DocumentListSourceItem[]> {
     const docs = await prisma.document.findMany({
-      where: { ownerId: userId },
+      where: { ownerId: userId, deletedAt: null },
       orderBy: { updatedAt: "desc" },
       select: {
         id: true,
         title: true,
         content: true,
+        folderId: true,
+        isStarred: true,
+        deletedAt: true,
+        tags: true,
         ownerId: true,
         createdAt: true,
         updatedAt: true,
@@ -44,7 +48,7 @@ export class PrismaDocumentRepository implements IDocumentRepository {
 
   async findSharedWithUser(userId: string): Promise<DocumentListSourceItem[]> {
     const shares = await prisma.documentShare.findMany({
-      where: { userId },
+      where: { userId, document: { deletedAt: null } },
       orderBy: { document: { updatedAt: "desc" } },
       select: {
         role: true,
@@ -53,6 +57,10 @@ export class PrismaDocumentRepository implements IDocumentRepository {
             id: true,
             title: true,
             content: true,
+            folderId: true,
+            isStarred: true,
+            deletedAt: true,
+            tags: true,
             ownerId: true,
             createdAt: true,
             updatedAt: true,
@@ -66,6 +74,29 @@ export class PrismaDocumentRepository implements IDocumentRepository {
     return shares.map((share) =>
       mapDocumentListItemToDTO(share.document, toDomainShareRole(share.role))
     );
+  }
+
+  async findTrashedByUser(userId: string): Promise<DocumentListSourceItem[]> {
+    const docs = await prisma.document.findMany({
+      where: { ownerId: userId, deletedAt: { not: null } },
+      orderBy: { deletedAt: "desc" },
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        folderId: true,
+        isStarred: true,
+        deletedAt: true,
+        tags: true,
+        ownerId: true,
+        createdAt: true,
+        updatedAt: true,
+        owner: { select: PRISMA_USER_SELECT },
+        _count: { select: { shares: true, comments: true, versions: true } },
+      },
+    });
+
+    return docs.map((doc) => mapDocumentListItemToDTO(doc, "OWNER"));
   }
 
   async findById(id: string): Promise<DocumentDTO | null> {
@@ -138,6 +169,8 @@ export class PrismaDocumentRepository implements IDocumentRepository {
     content: string;
     ownerId: string;
     summary: string;
+    folderId?: string | null;
+    tags?: string[];
   }): Promise<DocumentListSourceItem> {
     return prisma.$transaction(async (tx) => {
       const created = await tx.document.create({
@@ -145,6 +178,8 @@ export class PrismaDocumentRepository implements IDocumentRepository {
           title: input.title,
           content: input.content,
           ownerId: input.ownerId,
+          folderId: input.folderId ?? null,
+          tags: input.tags ?? [],
         },
         include: {
           owner: { select: PRISMA_USER_SELECT },
@@ -172,6 +207,23 @@ export class PrismaDocumentRepository implements IDocumentRepository {
   async update(
     id: string,
     data: { title?: string; content?: string; pageSetupJson?: string | null }
+  ): Promise<DocumentDTO> {
+    const updated = await prisma.document.update({
+      where: { id },
+      data,
+      include: { owner: { select: PRISMA_USER_SELECT } },
+    });
+    return mapDocumentToDTO(updated);
+  }
+
+  async updateMetadata(
+    id: string,
+    data: {
+      isStarred?: boolean;
+      folderId?: string | null;
+      tags?: string[];
+      deletedAt?: Date | null;
+    }
   ): Promise<DocumentDTO> {
     const updated = await prisma.document.update({
       where: { id },

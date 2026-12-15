@@ -40,8 +40,27 @@ model User {
   versions       DocumentVersion[]
   presence       DocumentPresence[]
   uploadedImages DocumentImage[]
+  folders        Folder[]
 
   @@map("users")
+}
+
+model Folder {
+  id        String   @id @default(cuid())
+  name      String
+  ownerId   String
+  parentId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  parent    Folder?    @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Folder[]   @relation("FolderHierarchy")
+  documents Document[]
+
+  @@index([ownerId])
+  @@index([parentId])
+  @@map("folders")
 }
 
 model Account {
@@ -108,11 +127,16 @@ model Document {
   pageSetupJson String?    @db.Text
   linkAccess    LinkAccess @default(RESTRICTED)
   linkRole      Role       @default(VIEWER)
+  folderId      String?
+  isStarred     Boolean    @default(false)
+  deletedAt     DateTime?
+  tags          String[]   @default([])
   ownerId       String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   owner    User               @relation("DocumentOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  folder   Folder?            @relation(fields: [folderId], references: [id], onDelete: SetNull)
   shares   DocumentShare[]
   versions DocumentVersion[]
   comments Comment[]
@@ -123,6 +147,8 @@ model Document {
   collabAwareness DocumentCollabAwareness[]
 
   @@index([ownerId])
+  @@index([folderId])
+  @@index([deletedAt])
   @@map("documents")
 }
 

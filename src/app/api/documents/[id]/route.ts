@@ -89,7 +89,15 @@ export const DELETE = withErrorHandler<{ id: string }>(
   async (request, context) => {
     const { id } = await context.params;
     const user = await getCurrentUser(request);
-    await documentService.delete(id, user.id);
-    return NextResponse.json({ deleted: true, id });
+    const permanent =
+      new URL(request.url).searchParams.get("permanent") === "true";
+
+    if (permanent) {
+      await documentService.delete(id, user.id);
+      return NextResponse.json({ deleted: true, permanent: true, id });
+    }
+
+    await documentService.moveToTrash(id, user.id);
+    return NextResponse.json({ deleted: true, permanent: false, id });
   }
 );

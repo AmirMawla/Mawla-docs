@@ -35,6 +35,10 @@ export interface RawPrismaDocument {
   pageSetupJson?: string | null;
   linkAccess?: PrismaLinkAccess;
   linkRole?: PrismaRole;
+  folderId?: string | null;
+  isStarred?: boolean;
+  deletedAt?: Date | null;
+  tags?: string[];
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -45,6 +49,10 @@ export interface RawPrismaDocumentListItem {
   id: string;
   title: string;
   content: string;
+  folderId?: string | null;
+  isStarred?: boolean;
+  deletedAt?: Date | null;
+  tags?: string[];
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -70,6 +78,10 @@ export function mapDocumentToDTO(raw: RawPrismaDocument): DocumentDTO {
     pageSetup: parsePageSetupJson(raw.pageSetupJson),
     linkAccess: toDomainLinkAccess(raw.linkAccess),
     linkRole: raw.linkRole ? toDomainShareRole(raw.linkRole) : "VIEWER",
+    folderId: raw.folderId ?? null,
+    isStarred: raw.isStarred ?? false,
+    deletedAt: raw.deletedAt ?? null,
+    tags: raw.tags ?? [],
     ownerId: raw.ownerId,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
@@ -85,6 +97,10 @@ export function mapDocumentListItemToDTO(
     id: raw.id,
     title: raw.title,
     content: raw.content,
+    folderId: raw.folderId ?? null,
+    isStarred: raw.isStarred ?? false,
+    deletedAt: raw.deletedAt ?? null,
+    tags: raw.tags ?? [],
     ownerId: raw.ownerId,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,

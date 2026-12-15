@@ -10,6 +10,7 @@ import type {
 export interface IDocumentRepository {
   findOwnedByUser(userId: string): Promise<DocumentListSourceItem[]>;
   findSharedWithUser(userId: string): Promise<DocumentListSourceItem[]>;
+  findTrashedByUser(userId: string): Promise<DocumentListSourceItem[]>;
   findById(id: string): Promise<DocumentDTO | null>;
   findDetailById(id: string): Promise<DocumentDetailDTO | null>;
   getUserRole(
@@ -21,10 +22,21 @@ export interface IDocumentRepository {
     content: string;
     ownerId: string;
     summary: string;
+    folderId?: string | null;
+    tags?: string[];
   }): Promise<DocumentListSourceItem>;
   update(
     id: string,
     data: { title?: string; content?: string; pageSetupJson?: string | null }
+  ): Promise<DocumentDTO>;
+  updateMetadata(
+    id: string,
+    data: {
+      isStarred?: boolean;
+      folderId?: string | null;
+      tags?: string[];
+      deletedAt?: Date | null;
+    }
   ): Promise<DocumentDTO>;
   updateLinkAccess(
     id: string,

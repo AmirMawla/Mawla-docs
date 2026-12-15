@@ -1,6 +1,7 @@
 import type { ICommentRepository } from "@/domain/repositories/comment.repository.interface";
 import type { IDocumentImageRepository } from "@/domain/repositories/document-image.repository.interface";
 import type { IDocumentRepository } from "@/domain/repositories/document.repository.interface";
+import type { IFolderRepository } from "@/domain/repositories/folder.repository.interface";
 import type { IHealthRepository } from "@/domain/repositories/health.repository.interface";
 import type { IPasswordResetTokenRepository } from "@/domain/repositories/password-reset-token.repository.interface";
 import type { IPresenceRepository } from "@/domain/repositories/presence.repository.interface";
@@ -20,6 +21,7 @@ import type {
   DocumentDTO,
   DocumentImageDTO,
   DocumentListSourceItem,
+  FolderDTO,
   LinkAccess,
   PasswordResetTokenDTO,
   PresenceDTO,
@@ -35,6 +37,7 @@ import { SanitizeHtmlContentSanitizer } from "@/infrastructure/security/sanitize
 import { AuthService } from "@/services/auth.service";
 import { CollaborationService } from "@/services/collaboration.service";
 import { DocumentService } from "@/services/document.service";
+import { FolderService } from "@/services/folder.service";
 import { HealthService } from "@/services/health.service";
 import { ImportService } from "@/services/import.service";
 import { MediaService } from "@/services/media.service";
@@ -53,6 +56,10 @@ interface StoredDocument {
   pageSetupJson?: string | null;
   linkAccess?: LinkAccess;
   linkRole?: ShareRole;
+  folderId?: string | null;
+  isStarred?: boolean;
+  deletedAt?: Date | null;
+  tags?: string[];
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -78,6 +85,7 @@ export class InMemoryStore {
   imageFileIds = new Map<string, string | null>();
   resetTokens: PasswordResetTokenDTO[] = [];
   documents: StoredDocument[] = [];
+  folders: FolderDTO[] = [];
   documentImages: DocumentImageDTO[] = [];
   shares: StoredShare[] = [];
   versions: VersionDTO[] = [];
@@ -410,6 +418,10 @@ export class FakeDocumentRepository implements IDocumentRepository {
       id: doc.id,
       title: doc.title,
       content: doc.content,
+      folderId: doc.folderId ?? null,
+      isStarred: doc.isStarred ?? false,
+      deletedAt: doc.deletedAt ?? null,
+      tags: doc.tags ?? [],
       ownerId: doc.ownerId,
       createdAt: doc.createdAt,
       updatedAt: doc.updatedAt,
@@ -426,7 +438,7 @@ export class FakeDocumentRepository implements IDocumentRepository {
 
   async findOwnedByUser(userId: string): Promise<DocumentListSourceItem[]> {
     return this.store.documents
-      .filter((d) => d.ownerId === userId)
+      .filter((d) => d.ownerId === userId && !d.deletedAt)
       .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
       .map((d) => this.toListSource(d, "OWNER"));
   }
@@ -435,7 +447,9 @@ export class FakeDocumentRepository implements IDocumentRepository {
     const userShares = this.store.shares.filter((s) => s.userId === userId);
     const items: DocumentListSourceItem[] = [];
     for (const share of userShares) {
-      const doc = this.store.documents.find((d) => d.id === share.documentId);
+      const doc = this.store.documents.find(
+        (d) => d.id === share.documentId && !d.deletedAt
+      );
       if (doc) {
         items.push(this.toListSource(doc, share.role));
       }
@@ -443,6 +457,16 @@ export class FakeDocumentRepository implements IDocumentRepository {
     return items.sort(
       (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()
     );
+  }
+
+  async findTrashedByUser(userId: string): Promise<DocumentListSourceItem[]> {
+    return this.store.documents
+      .filter((d) => d.ownerId === userId && Boolean(d.deletedAt))
+      .sort(
+        (a, b) =>
+          (b.deletedAt?.getTime() ?? 0) - (a.deletedAt?.getTime() ?? 0)
+      )
+      .map((d) => this.toListSource(d, "OWNER"));
   }
 
   async findById(id: string): Promise<DocumentDTO | null> {
@@ -512,12 +536,18 @@ export class FakeDocumentRepository implements IDocumentRepository {
     content: string;
     ownerId: string;
     summary: string;
+    folderId?: string | null;
+    tags?: string[];
   }): Promise<DocumentListSourceItem> {
     const now = new Date();
     const doc: StoredDocument = {
       id: this.store.nextId("doc"),
       title: input.title,
       content: input.content,
+      folderId: input.folderId ?? null,
+      isStarred: false,
+      deletedAt: null,
+      tags: input.tags ?? [],
       ownerId: input.ownerId,
       createdAt: now,
       updatedAt: now,
@@ -554,6 +584,30 @@ export class FakeDocumentRepository implements IDocumentRepository {
       pageSetup: parsePageSetupJson(doc.pageSetupJson),
       linkAccess: doc.linkAccess ?? "RESTRICTED",
       linkRole: doc.linkRole ?? "VIEWER",
+      owner: this.store.getUserOrThrow(doc.ownerId),
+    };
+  }
+
+  async updateMetadata(
+    id: string,
+    data: {
+      isStarred?: boolean;
+      folderId?: string | null;
+      tags?: string[];
+      deletedAt?: Date | null;
+    }
+  ): Promise<DocumentDTO> {
+    const doc = this.store.documents.find((d) => d.id === id);
+    if (!doc) throw new Error(`Missing document ${id}`);
+    if (data.isStarred !== undefined) doc.isStarred = data.isStarred;
+    if (data.folderId !== undefined) doc.folderId = data.folderId;
+    if (data.tags !== undefined) doc.tags = data.tags;
+    if (data.deletedAt !== undefined) doc.deletedAt = data.deletedAt;
+    doc.updatedAt = new Date();
+    const { parsePageSetupJson } = await import("@/domain/page-setup");
+    return {
+      ...doc,
+      pageSetup: parsePageSetupJson(doc.pageSetupJson),
       owner: this.store.getUserOrThrow(doc.ownerId),
     };
   }
@@ -805,6 +859,60 @@ export class FakePresenceRepository implements IPresenceRepository {
   }
 }
 
+export class FakeFolderRepository implements IFolderRepository {
+  constructor(private readonly store: InMemoryStore) {}
+
+  async findByOwner(ownerId: string): Promise<FolderDTO[]> {
+    return this.store.folders
+      .filter((f) => f.ownerId === ownerId)
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((f) => ({
+        ...f,
+        documentCount: this.store.documents.filter(
+          (d) => d.folderId === f.id && !d.deletedAt
+        ).length,
+      }));
+  }
+
+  async findById(id: string): Promise<FolderDTO | null> {
+    return this.store.folders.find((f) => f.id === id) ?? null;
+  }
+
+  async create(input: {
+    name: string;
+    ownerId: string;
+    parentId?: string | null;
+  }): Promise<FolderDTO> {
+    const now = new Date();
+    const folder: FolderDTO = {
+      id: this.store.nextId("fld"),
+      name: input.name,
+      ownerId: input.ownerId,
+      parentId: input.parentId ?? null,
+      createdAt: now,
+      updatedAt: now,
+      documentCount: 0,
+    };
+    this.store.folders.push(folder);
+    return folder;
+  }
+
+  async rename(id: string, name: string): Promise<FolderDTO> {
+    const folder = this.store.folders.find((f) => f.id === id);
+    if (!folder) throw new Error(`Missing folder ${id}`);
+    folder.name = name;
+    folder.updatedAt = new Date();
+    return folder;
+  }
+
+  async delete(id: string): Promise<void> {
+    this.store.folders = this.store.folders.filter((f) => f.id !== id);
+    for (const doc of this.store.documents) {
+      if (doc.folderId === id) doc.folderId = null;
+    }
+  }
+}
+
 export class FakeHealthRepository implements IHealthRepository {
   constructor(private readonly store: InMemoryStore) {}
 
@@ -819,6 +927,7 @@ export function buildServices(store = new InMemoryStore()) {
   const emailQueue = new FakeEmailQueuePublisher();
   const imageStorage = new FakeImageStorageService();
   const documentRepo = new FakeDocumentRepository(store);
+  const folderRepo = new FakeFolderRepository(store);
   const documentImageRepo = new FakeDocumentImageRepository(store);
   const shareRepo = new FakeShareRepository(store);
   const versionRepo = new FakeVersionRepository(store);
@@ -845,6 +954,7 @@ export function buildServices(store = new InMemoryStore()) {
     versionRepo,
     sanitizer
   );
+  const folderService = new FolderService(folderRepo);
   const shareService = new ShareService(
     documentRepo,
     shareRepo,
@@ -876,6 +986,7 @@ export function buildServices(store = new InMemoryStore()) {
     profileService,
     mediaService,
     documentService,
+    folderService,
     shareService,
     importService,
     collaborationService,

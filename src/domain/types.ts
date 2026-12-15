@@ -47,6 +47,16 @@ export interface PasswordResetTokenDTO {
   createdAt: Date;
 }
 
+export interface FolderDTO {
+  id: string;
+  name: string;
+  ownerId: string;
+  parentId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  documentCount?: number;
+}
+
 export interface DocumentDTO {
   id: string;
   title: string;
@@ -54,6 +64,10 @@ export interface DocumentDTO {
   pageSetup?: DocumentPageSetup;
   linkAccess?: LinkAccess;
   linkRole?: ShareRole;
+  folderId?: string | null;
+  isStarred?: boolean;
+  deletedAt?: Date | null;
+  tags?: string[];
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -64,6 +78,10 @@ export interface DocumentListItemDTO {
   id: string;
   title: string;
   excerpt: string;
+  folderId?: string | null;
+  isStarred?: boolean;
+  deletedAt?: Date | null;
+  tags?: string[];
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FileText, Users } from "lucide-react";
-import type { DocumentListItemDTO, Role } from "@/domain/types";
+import { FileText, Star, Users } from "lucide-react";
+import type { DocumentListItemDTO, FolderDTO, Role } from "@/domain/types";
 import { UserAvatar } from "@/components/shared/user-avatar";
 import {
   Tooltip,
@@ -21,14 +21,26 @@ const OWNER_ROLE: Role = "OWNER";
 
 interface DocumentListRowProps {
   document: DocumentListItemDTO;
+  folders?: FolderDTO[];
+  isTrashView?: boolean;
   onRename: (doc: DocumentListItemDTO) => void;
   onDelete: (doc: DocumentListItemDTO) => void;
+  onToggleStar?: (doc: DocumentListItemDTO) => void;
+  onMoveToFolder?: (doc: DocumentListItemDTO, folderId: string | null) => void;
+  onEditTags?: (doc: DocumentListItemDTO) => void;
+  onRestore?: (doc: DocumentListItemDTO) => void;
 }
 
 export function DocumentListRow({
   document,
+  folders = [],
+  isTrashView = false,
   onRename,
   onDelete,
+  onToggleStar,
+  onMoveToFolder,
+  onEditTags,
+  onRestore,
 }: DocumentListRowProps) {
   const isSharedWithMe = document.role !== OWNER_ROLE;
   const ownerFirstName = document.owner.name.split(" ")[0];
@@ -104,10 +116,36 @@ export function DocumentListRow({
           </TooltipContent>
         </Tooltip>
 
+        {!isTrashView && onToggleStar && (
+          <button
+            type="button"
+            aria-label={
+              document.isStarred
+                ? `Unstar ${document.title}`
+                : `Star ${document.title}`
+            }
+            onClick={() => onToggleStar(document)}
+            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-amber-500"
+          >
+            <Star
+              className={cn(
+                "size-3.5",
+                document.isStarred && "fill-amber-400 text-amber-500"
+              )}
+            />
+          </button>
+        )}
+
         <DocumentActionsMenu
           document={document}
+          folders={folders}
+          isTrashView={isTrashView}
           onRename={onRename}
           onDelete={onDelete}
+          onToggleStar={onToggleStar}
+          onMoveToFolder={onMoveToFolder}
+          onEditTags={onEditTags}
+          onRestore={onRestore}
         />
       </div>
     </article>

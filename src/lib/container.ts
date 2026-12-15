@@ -5,6 +5,7 @@ import { PrismaCollabRepository } from "@/infrastructure/persistence/repositorie
 import { PrismaCommentRepository } from "@/infrastructure/persistence/repositories/prisma-comment.repository";
 import { PrismaDocumentImageRepository } from "@/infrastructure/persistence/repositories/prisma-document-image.repository";
 import { PrismaDocumentRepository } from "@/infrastructure/persistence/repositories/prisma-document.repository";
+import { PrismaFolderRepository } from "@/infrastructure/persistence/repositories/prisma-folder.repository";
 import { PrismaHealthRepository } from "@/infrastructure/persistence/repositories/prisma-health.repository";
 import { PrismaPasswordResetTokenRepository } from "@/infrastructure/persistence/repositories/prisma-password-reset-token.repository";
 import { PrismaPresenceRepository } from "@/infrastructure/persistence/repositories/prisma-presence.repository";
@@ -16,6 +17,7 @@ import { AuthService } from "@/services/auth.service";
 import { CollabSyncService } from "@/services/collab-sync.service";
 import { CollaborationService } from "@/services/collaboration.service";
 import { DocumentService } from "@/services/document.service";
+import { FolderService } from "@/services/folder.service";
 import { HealthService } from "@/services/health.service";
 import { ImportService } from "@/services/import.service";
 import { MediaService } from "@/services/media.service";
@@ -30,6 +32,7 @@ import { UserService } from "@/services/user.service";
 const userRepository = new PrismaUserRepository();
 const passwordResetTokenRepository = new PrismaPasswordResetTokenRepository();
 const documentRepository = new PrismaDocumentRepository();
+const folderRepository = new PrismaFolderRepository();
 const documentImageRepository = new PrismaDocumentImageRepository();
 const shareRepository = new PrismaShareRepository();
 const versionRepository = new PrismaVersionRepository();
@@ -69,6 +72,7 @@ export const documentService = new DocumentService(
   versionRepository,
   contentSanitizer
 );
+export const folderService = new FolderService(folderRepository);
 export const shareService = new ShareService(
   documentRepository,
   shareRepository,

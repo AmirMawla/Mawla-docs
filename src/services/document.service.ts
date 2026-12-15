@@ -33,6 +33,16 @@ function toListItem(source: DocumentListSourceItem): DocumentListItemDTO {
   };
 }
 
+function normalizeTags(rawTags: string[]): string[] {
+  return Array.from(
+    new Set(
+      rawTags
+        .map((t) => t.trim().toLowerCase())
+        .filter((t) => t.length > 0 && t.length <= 24)
+    )
+  ).slice(0, 8);
+}
+
 export class DocumentService {
   constructor(
     private readonly documentRepo: IDocumentRepository,
@@ -58,14 +68,17 @@ export class DocumentService {
   async listForUser(userId: string): Promise<{
     owned: DocumentListItemDTO[];
     shared: DocumentListItemDTO[];
+    trashed: DocumentListItemDTO[];
   }> {
-    const [ownedSources, sharedSources] = await Promise.all([
+    const [ownedSources, sharedSources, trashedSources] = await Promise.all([
       this.documentRepo.findOwnedByUser(userId),
       this.documentRepo.findSharedWithUser(userId),
+      this.documentRepo.findTrashedByUser(userId),
     ]);
     return {
       owned: ownedSources.map(toListItem),
       shared: sharedSources.map(toListItem),
+      trashed: trashedSources.map(toListItem),
     };
   }
 
@@ -74,6 +87,8 @@ export class DocumentService {
     title?: string;
     content?: string;
     summary?: string;
+    folderId?: string | null;
+    tags?: string[];
   }): Promise<DocumentListItemDTO & { content: string }> {
     const title = input.title?.trim() || "Untitled Document";
     if (title.length > MAX_TITLE_LENGTH) {
@@ -88,11 +103,15 @@ export class DocumentService {
       MAX_SUMMARY_LENGTH
     );
 
+    const cleanTags = normalizeTags(input.tags ?? []);
+
     const created = await this.documentRepo.createWithInitialVersion({
       title,
       content,
       ownerId: input.userId,
       summary,
+      folderId: input.folderId ?? null,
+      tags: cleanTags,
     });
 
     return {
@@ -187,6 +206,42 @@ export class DocumentService {
     }
 
     return { document: updatedDoc, createdVersion };
+  }
+
+  async updateWorkspaceMetadata(input: {
+    documentId: string;
+    userId: string;
+    isStarred?: boolean;
+    folderId?: string | null;
+    tags?: string[];
+    restore?: boolean;
+  }): Promise<DocumentDTO> {
+    const role = await this.resolveRoleOrThrow(input.documentId, input.userId);
+    if (
+      input.folderId !== undefined ||
+      input.tags !== undefined ||
+      input.restore === true
+    ) {
+      assertCanDelete(role);
+    }
+
+    const cleanTags =
+      input.tags !== undefined ? normalizeTags(input.tags) : undefined;
+
+    return this.documentRepo.updateMetadata(input.documentId, {
+      ...(input.isStarred !== undefined ? { isStarred: input.isStarred } : {}),
+      ...(input.folderId !== undefined ? { folderId: input.folderId } : {}),
+      ...(cleanTags !== undefined ? { tags: cleanTags } : {}),
+      ...(input.restore === true ? { deletedAt: null } : {}),
+    });
+  }
+
+  async moveToTrash(documentId: string, userId: string): Promise<DocumentDTO> {
+    const role = await this.resolveRoleOrThrow(documentId, userId);
+    assertCanDelete(role);
+    return this.documentRepo.updateMetadata(documentId, {
+      deletedAt: new Date(),
+    });
   }
 
   async delete(documentId: string, userId: string): Promise<void> {

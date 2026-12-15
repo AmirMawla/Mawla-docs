@@ -22,7 +22,8 @@ export function filterDocuments(
   return docs.filter(
     (doc) =>
       doc.title.toLowerCase().includes(normalized) ||
-      doc.excerpt.toLowerCase().includes(normalized)
+      doc.excerpt.toLowerCase().includes(normalized) ||
+      (doc.tags ?? []).some((tag) => tag.toLowerCase().includes(normalized))
   );
 }
 

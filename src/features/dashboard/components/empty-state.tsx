@@ -1,9 +1,12 @@
 import {
   AlertCircle,
+  Clock,
   FilePlus2,
   FolderOpen,
   SearchX,
   Share2,
+  Star,
+  Trash2,
   Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +15,10 @@ export type EmptyStateVariant =
   | "all"
   | "owned"
   | "shared"
+  | "recent"
+  | "starred"
+  | "folder"
+  | "trash"
   | "search"
   | "error";
 
@@ -91,7 +98,56 @@ export function EmptyState({
     );
   }
 
+  if (variant === "starred") {
+    return (
+      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-14 text-center">
+        <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <Star className="size-5" />
+        </div>
+        <h2 className="text-base font-semibold text-foreground">
+          No starred documents
+        </h2>
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+          Star important documents for instant one-click access here.
+        </p>
+      </div>
+    );
+  }
+
+  if (variant === "recent") {
+    return (
+      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-14 text-center">
+        <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <Clock className="size-5" />
+        </div>
+        <h2 className="text-base font-semibold text-foreground">
+          No recent activity yet
+        </h2>
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+          Documents edited in the last 7 days will show up here.
+        </p>
+      </div>
+    );
+  }
+
+  if (variant === "trash") {
+    return (
+      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-14 text-center">
+        <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <Trash2 className="size-5" />
+        </div>
+        <h2 className="text-base font-semibold text-foreground">
+          Trash is empty
+        </h2>
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+          Deleted documents stay here safely until you restore or delete them permanently.
+        </p>
+      </div>
+    );
+  }
+
   const isOwnedOnly = variant === "owned";
+  const isFolder = variant === "folder";
 
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-14 text-center">
@@ -99,7 +155,11 @@ export function EmptyState({
         <FolderOpen className="size-5" />
       </div>
       <h2 className="text-base font-semibold text-foreground">
-        {isOwnedOnly ? "You don't own any documents yet" : "No documents yet"}
+        {isFolder
+          ? "This folder is empty"
+          : isOwnedOnly
+            ? "You don't own any documents yet"
+            : "No documents yet"}
       </h2>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">
         Create a fresh document or import an existing Markdown or text file to

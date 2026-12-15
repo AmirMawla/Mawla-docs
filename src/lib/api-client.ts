@@ -6,6 +6,7 @@ import type {
   DocumentDTO,
   DocumentImageDTO,
   DocumentListItemDTO,
+  FolderDTO,
   LinkAccess,
   PresenceHeartbeatDTO,
   Role,
@@ -89,9 +90,15 @@ export const documentsApi = {
     requestJson<{
       owned: DocumentListItemDTO[];
       shared: DocumentListItemDTO[];
+      trashed: DocumentListItemDTO[];
     }>("/api/documents"),
 
-  create: (input?: { title?: string; content?: string }) =>
+  create: (input?: {
+    title?: string;
+    content?: string;
+    folderId?: string | null;
+    tags?: string[];
+  }) =>
     requestJson<{ document: DocumentListItemDTO & { content: string } }>(
       "/api/documents",
       {
@@ -99,6 +106,20 @@ export const documentsApi = {
         body: JSON.stringify(input ?? {}),
       }
     ),
+
+  updateMetadata: (
+    id: string,
+    input: {
+      isStarred?: boolean;
+      folderId?: string | null;
+      tags?: string[];
+      restore?: boolean;
+    }
+  ) =>
+    requestJson<{ document: DocumentDTO }>(`/api/documents/${id}/metadata`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
 
   importFile: (file: File) => {
     const formData = new FormData();
@@ -137,8 +158,32 @@ export const documentsApi = {
       body: JSON.stringify(input),
     }),
 
+  delete: (id: string, permanent = false) =>
+    requestJson<{ deleted: boolean; permanent?: boolean; id: string }>(
+      `/api/documents/${id}${permanent ? "?permanent=true" : ""}`,
+      {
+        method: "DELETE",
+      }
+    ),
+};
+
+export const foldersApi = {
+  list: () => requestJson<{ folders: FolderDTO[] }>("/api/folders"),
+
+  create: (input: { name: string; parentId?: string | null }) =>
+    requestJson<{ folder: FolderDTO }>("/api/folders", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  rename: (id: string, name: string) =>
+    requestJson<{ folder: FolderDTO }>(`/api/folders/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name }),
+    }),
+
   delete: (id: string) =>
-    requestJson<{ deleted: boolean; id: string }>(`/api/documents/${id}`, {
+    requestJson<{ deleted: boolean; id: string }>(`/api/folders/${id}`, {
       method: "DELETE",
     }),
 };

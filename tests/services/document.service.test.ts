@@ -273,4 +273,54 @@ describe("DocumentService", () => {
       "Initial version",
     ]);
   });
+
+  it("supports workspace folders, stars, tags, soft trash, and restore", async () => {
+    const { documentService, folderService } = buildServices();
+
+    const folder = await folderService.create({
+      userId: TEST_USERS.amir.id,
+      name: "Engineering Specs",
+    });
+    expect(folder.name).toBe("Engineering Specs");
+
+    const doc = await documentService.create({
+      userId: TEST_USERS.amir.id,
+      title: "RFC 01",
+      folderId: folder.id,
+      tags: ["RFC", "Architecture", "rfc"],
+    });
+    expect(doc.folderId).toBe(folder.id);
+    expect(doc.tags).toEqual(["rfc", "architecture"]);
+
+    const starred = await documentService.updateWorkspaceMetadata({
+      documentId: doc.id,
+      userId: TEST_USERS.amir.id,
+      isStarred: true,
+      tags: ["core", "v2"],
+    });
+    expect(starred.isStarred).toBe(true);
+    expect(starred.tags).toEqual(["core", "v2"]);
+
+    await documentService.moveToTrash(doc.id, TEST_USERS.amir.id);
+    const listDuringTrash = await documentService.listForUser(
+      TEST_USERS.amir.id
+    );
+    expect(listDuringTrash.owned).toHaveLength(0);
+    expect(listDuringTrash.trashed).toHaveLength(1);
+
+    await documentService.updateWorkspaceMetadata({
+      documentId: doc.id,
+      userId: TEST_USERS.amir.id,
+      restore: true,
+    });
+    const listAfterRestore = await documentService.listForUser(
+      TEST_USERS.amir.id
+    );
+    expect(listAfterRestore.owned).toHaveLength(1);
+    expect(listAfterRestore.trashed).toHaveLength(0);
+
+    await folderService.delete(folder.id, TEST_USERS.amir.id);
+    const foldersLeft = await folderService.listForUser(TEST_USERS.amir.id);
+    expect(foldersLeft).toHaveLength(0);
+  });
 });
