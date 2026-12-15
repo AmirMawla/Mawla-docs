@@ -13,7 +13,7 @@ const PUBLIC_AUTH_ROUTES = new Set([
 
 function isProtectedPath(pathname: string): boolean {
   return (
-    pathname === "/" ||
+    pathname.startsWith("/workspace") ||
     pathname.startsWith("/documents") ||
     pathname.startsWith("/profile")
   );
@@ -46,6 +46,7 @@ export default auth((req) => {
 export const config = {
   matcher: [
     "/",
+    "/workspace/:path*",
     "/documents/:path*",
     "/profile",
     "/login",
