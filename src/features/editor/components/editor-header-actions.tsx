@@ -42,6 +42,8 @@ import { PresenceAvatars } from "@/features/collaboration";
 import {
   downloadMarkdownFile,
   ExportMenu,
+  triggerDocxDownload,
+  triggerHtmlDownload,
   triggerPdfDownload,
 } from "@/features/export";
 import { ShareControl } from "@/features/sharing";
@@ -272,6 +274,13 @@ export function EditorHeaderActions({
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
+              onClick={() => void triggerDocxDownload(documentTitle, getHtml())}
+              className="cursor-pointer gap-2"
+            >
+              <FileText className="size-3.5 text-muted-foreground" />
+              Download as Word (.docx)
+            </DropdownMenuItem>
+            <DropdownMenuItem
               onClick={() => {
                 const filename = downloadMarkdownFile(getHtml(), documentTitle);
                 toast.success(`Downloaded ${filename}`);
@@ -280,6 +289,13 @@ export function EditorHeaderActions({
             >
               <FileDown className="size-3.5 text-muted-foreground" />
               Download as Markdown (.md)
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => triggerHtmlDownload(documentTitle, getHtml())}
+              className="cursor-pointer gap-2"
+            >
+              <FileDown className="size-3.5 text-muted-foreground" />
+              Download as HTML (.html)
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => triggerPdfDownload(documentTitle, getHtml())}

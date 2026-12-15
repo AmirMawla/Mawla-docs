@@ -1,5 +1,8 @@
+// @vitest-environment jsdom
+import { Packer } from "docx";
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "@/domain/errors/app.errors";
+import { buildDocxDocument } from "@/features/export/utils/html-to-docx";
 import { MAX_IMPORT_FILE_BYTES } from "@/services/parsers/file-parser.interface";
 import { TEST_USERS } from "../helpers/builders";
 import { buildServices } from "../helpers/fake-repositories";
@@ -72,7 +75,36 @@ describe("ImportService and file parsers", () => {
     expect(doc.content).toContain("<p>");
   });
 
-  it("rejects unsupported extensions and files over 2MB", async () => {
+  it("imports .html files cleanly and supports round-trip .docx binary parsing", async () => {
+    const { importService } = buildServices();
+
+    const htmlDoc = await importService.importFile({
+      userId: TEST_USERS.amir.id,
+      filename: "brief.html",
+      size: 200,
+      rawText:
+        "<html><head><title>Brief</title></head><body><h1>Launch Plan</h1><p>Ship <strong>now</strong></p><script>alert(1)</script></body></html>",
+    });
+    expect(htmlDoc.title).toBe("Launch Plan");
+    expect(htmlDoc.content).toContain("<strong>now</strong>");
+    expect(htmlDoc.content).not.toContain("<script>");
+
+    const docxTree = buildDocxDocument(
+      "<h1>Roundtrip Title</h1><p>Content from DOCX</p>",
+      "Roundtrip Title"
+    );
+    const docxBuffer = await Packer.toBuffer(docxTree);
+    const docxDoc = await importService.importFile({
+      userId: TEST_USERS.amir.id,
+      filename: "roundtrip.docx",
+      size: docxBuffer.byteLength,
+      buffer: Buffer.from(docxBuffer),
+    });
+    expect(docxDoc.title).toBe("Roundtrip Title");
+    expect(docxDoc.content).toContain("Content from DOCX");
+  });
+
+  it("rejects unsupported extensions, invalid docx buffers, and files over 5MB", async () => {
     const { importService } = buildServices();
 
     await expect(
@@ -83,7 +115,7 @@ describe("ImportService and file parsers", () => {
         rawText: "%PDF",
       })
     ).rejects.toThrow(
-      "Unsupported file type. Only .txt and .md files are supported."
+      "Unsupported file type. Only .txt, .md, .html, and .docx files are supported."
     );
 
     await expect(
@@ -102,6 +134,6 @@ describe("ImportService and file parsers", () => {
         size: MAX_IMPORT_FILE_BYTES + 1,
         rawText: "x",
       })
-    ).rejects.toThrow("File exceeds maximum allowed size of 2MB.");
+    ).rejects.toThrow("File exceeds maximum allowed size of 5MB.");
   });
 });

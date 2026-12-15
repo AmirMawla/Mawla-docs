@@ -17,12 +17,16 @@ export const POST = withErrorHandler(async (request) => {
     throw new ValidationError("A file field is required");
   }
 
-  const rawText = await file.text();
+  const isBinary = file.name.toLowerCase().endsWith(".docx");
+  const buffer = isBinary ? Buffer.from(await file.arrayBuffer()) : undefined;
+  const rawText = isBinary ? "" : await file.text();
+
   const document = await importService.importFile({
     userId: user.id,
     filename: file.name,
     size: file.size,
     rawText,
+    buffer,
   });
 
   return NextResponse.json({ document }, { status: 201 });

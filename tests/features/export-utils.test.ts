@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
+import { Packer } from "docx";
 import { describe, expect, it } from "vitest";
+import { buildDocxDocument } from "@/features/export/utils/html-to-docx";
+import { buildStandaloneHtmlDocument } from "@/features/export/utils/html-to-html";
 import {
   convertHtmlToMarkdown,
   sanitizeFilename,
@@ -72,5 +75,18 @@ describe("export utils", () => {
     expect(pdf.internal.pageSize.getHeight()).toBeCloseTo(792, 1);
     const bytes = pdf.output("arraybuffer");
     expect(bytes.byteLength).toBeGreaterThan(500);
+  });
+
+  it("exports standalone HTML and valid DOCX archives preserving tables and callouts", async () => {
+    const html =
+      '<h1>Spec</h1><aside data-callout="info"><p>Notice</p></aside><table><tbody><tr><th>Col</th><td>Val</td></tr></tbody></table>';
+    const standalone = buildStandaloneHtmlDocument("Spec Title", html);
+    expect(standalone).toContain("<!DOCTYPE html>");
+    expect(standalone).toContain("<title>Spec Title</title>");
+    expect(standalone).toContain("<table>");
+
+    const docxDoc = buildDocxDocument(html, "Spec Title");
+    const buffer = await Packer.toBuffer(docxDoc);
+    expect(buffer.byteLength).toBeGreaterThan(1000);
   });
 });

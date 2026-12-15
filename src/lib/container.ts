@@ -21,7 +21,9 @@ import { FolderService } from "@/services/folder.service";
 import { HealthService } from "@/services/health.service";
 import { ImportService } from "@/services/import.service";
 import { MediaService } from "@/services/media.service";
+import { DocxFileParser } from "@/services/parsers/docx-file.parser";
 import { FileParserRegistry } from "@/services/parsers/file-parser.registry";
+import { HtmlFileParser } from "@/services/parsers/html-file.parser";
 import { MarkdownFileParser } from "@/services/parsers/markdown-file.parser";
 import { PlainTextFileParser } from "@/services/parsers/plain-text-file.parser";
 import { ProfileService } from "@/services/profile.service";
@@ -49,6 +51,8 @@ export const imageKitStorage = new ImageKitStorageService();
 
 // Parsers (Strategy Pattern)
 const fileParserRegistry = new FileParserRegistry([
+  new DocxFileParser(contentSanitizer),
+  new HtmlFileParser(contentSanitizer),
   new MarkdownFileParser(contentSanitizer),
   new PlainTextFileParser(),
 ]);

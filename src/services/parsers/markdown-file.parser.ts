@@ -17,7 +17,8 @@ export class MarkdownFileParser implements IFileParser {
   constructor(private readonly sanitizer: IContentSanitizer) {}
 
   supports(filename: string): boolean {
-    return filename.toLowerCase().endsWith(".md");
+    const lower = filename.toLowerCase();
+    return lower.endsWith(".md") || lower.endsWith(".markdown");
   }
 
   async parse(filename: string, rawText: string): Promise<ParsedDocumentFile> {

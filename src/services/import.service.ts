@@ -12,12 +12,14 @@ export class ImportService {
     userId: string;
     filename: string;
     size: number;
-    rawText: string;
+    rawText?: string;
+    buffer?: Buffer;
   }): Promise<DocumentListItemDTO & { content: string }> {
     const parsed = await this.parserRegistry.parse(
       input.filename,
       input.size,
-      input.rawText
+      input.rawText ?? "",
+      input.buffer
     );
 
     return this.documentService.create({

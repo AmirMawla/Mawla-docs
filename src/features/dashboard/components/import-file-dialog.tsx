@@ -16,7 +16,15 @@ import {
 import { ApiClientError, documentsApi } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
-const MAX_BYTES = 2 * 1024 * 1024;
+const MAX_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMPORT_EXTENSIONS = [
+  ".txt",
+  ".md",
+  ".markdown",
+  ".html",
+  ".htm",
+  ".docx",
+];
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -26,11 +34,11 @@ function formatBytes(bytes: number): string {
 
 function validateImportFile(file: File): string | null {
   const lower = file.name.toLowerCase();
-  if (!lower.endsWith(".txt") && !lower.endsWith(".md")) {
-    return "Unsupported file type. Only .txt and .md files are supported.";
+  if (!ALLOWED_IMPORT_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+    return "Unsupported file type. Supported: .txt, .md, .html, and .docx.";
   }
   if (file.size > MAX_BYTES) {
-    return "File exceeds maximum allowed size of 2MB.";
+    return "File exceeds maximum allowed size of 5MB.";
   }
   return null;
 }
@@ -109,23 +117,23 @@ export function ImportFileDialog({
         <DialogHeader>
           <DialogTitle>Import document</DialogTitle>
           <DialogDescription>
-            Supported: .txt and .md, up to 2 MB.
+            Supported: .txt, .md, .html, and .docx, up to 5 MB.
           </DialogDescription>
         </DialogHeader>
 
         <input
           ref={inputRef}
           type="file"
-          accept=".txt,.md,text/plain,text/markdown"
+          accept=".txt,.md,.markdown,.html,.htm,.docx,text/plain,text/markdown,text/html,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           className="sr-only"
-          aria-label="Choose a .txt or .md file to import"
+          aria-label="Choose a .txt, .md, .html, or .docx file to import"
           onChange={(e) => handleFilePicked(e.target.files?.[0])}
         />
 
         <div
           role="button"
           tabIndex={0}
-          aria-label="Drop a .txt or .md file here or press Enter to browse"
+          aria-label="Drop a document file here or press Enter to browse"
           onClick={() => inputRef.current?.click()}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -155,7 +163,7 @@ export function ImportFileDialog({
             Drag and drop a file here
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Supported: .txt and .md, up to 2 MB
+            Supported: .txt, .md, .html, and .docx, up to 5 MB
           </p>
           <Button
             type="button"

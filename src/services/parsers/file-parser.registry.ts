@@ -11,19 +11,20 @@ export class FileParserRegistry {
   async parse(
     filename: string,
     size: number,
-    rawText: string
+    rawText: string,
+    buffer?: Buffer
   ): Promise<ParsedDocumentFile> {
     const parser = this.parsers.find((p) => p.supports(filename));
     if (!parser) {
       throw new ValidationError(
-        "Unsupported file type. Only .txt and .md files are supported."
+        "Unsupported file type. Only .txt, .md, .html, and .docx files are supported."
       );
     }
 
     if (size > MAX_IMPORT_FILE_BYTES) {
-      throw new ValidationError("File exceeds maximum allowed size of 2MB.");
+      throw new ValidationError("File exceeds maximum allowed size of 5MB.");
     }
 
-    return parser.parse(filename, rawText);
+    return parser.parse(filename, rawText, buffer);
   }
 }

@@ -41,7 +41,9 @@ import { FolderService } from "@/services/folder.service";
 import { HealthService } from "@/services/health.service";
 import { ImportService } from "@/services/import.service";
 import { MediaService } from "@/services/media.service";
+import { DocxFileParser } from "@/services/parsers/docx-file.parser";
 import { FileParserRegistry } from "@/services/parsers/file-parser.registry";
+import { HtmlFileParser } from "@/services/parsers/html-file.parser";
 import { MarkdownFileParser } from "@/services/parsers/markdown-file.parser";
 import { PlainTextFileParser } from "@/services/parsers/plain-text-file.parser";
 import { ProfileService } from "@/services/profile.service";
@@ -937,6 +939,8 @@ export function buildServices(store = new InMemoryStore()) {
   const sanitizer = new SanitizeHtmlContentSanitizer();
 
   const parserRegistry = new FileParserRegistry([
+    new DocxFileParser(sanitizer),
+    new HtmlFileParser(sanitizer),
     new MarkdownFileParser(sanitizer),
     new PlainTextFileParser(),
   ]);
