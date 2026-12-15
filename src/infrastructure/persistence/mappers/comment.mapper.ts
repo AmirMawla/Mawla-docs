@@ -8,6 +8,8 @@ export interface RawPrismaComment {
   id: string;
   documentId: string;
   authorId: string;
+  parentId?: string | null;
+  anchorText?: string | null;
   body: string;
   resolved: boolean;
   createdAt: Date;
@@ -19,6 +21,8 @@ export function mapCommentToDTO(raw: RawPrismaComment): CommentDTO {
     id: raw.id,
     documentId: raw.documentId,
     authorId: raw.authorId,
+    parentId: raw.parentId ?? null,
+    anchorText: raw.anchorText ?? null,
     body: raw.body,
     resolved: raw.resolved,
     createdAt: raw.createdAt,

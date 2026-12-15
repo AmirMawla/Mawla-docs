@@ -71,7 +71,7 @@ export class SanitizeHtmlContentSanitizer implements IContentSanitizer {
         h1: ["style"],
         h2: ["style"],
         h3: ["style"],
-        span: ["style", "data-math-inline", "data-latex", "class"],
+        span: ["style", "data-math-inline", "data-latex", "data-comment-id", "class"],
         mark: ["data-color", "style"],
         code: ["class"],
         pre: ["class"],
@@ -177,6 +177,12 @@ export class SanitizeHtmlContentSanitizer implements IContentSanitizer {
           }
           if (attribs["data-latex"] !== undefined) {
             next["data-latex"] = attribs["data-latex"];
+          }
+          if (
+            attribs["data-comment-id"] &&
+            /^[a-zA-Z0-9_-]{3,64}$/.test(attribs["data-comment-id"].trim())
+          ) {
+            next["data-comment-id"] = attribs["data-comment-id"].trim();
           }
           const cls = filterSafeClass(attribs.class, ["mawlio-"]);
           if (cls) next.class = cls;

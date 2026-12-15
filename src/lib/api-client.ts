@@ -193,12 +193,20 @@ export const commentsApi = {
       { signal }
     ),
 
-  create: (documentId: string, body: string) =>
+  create: (
+    documentId: string,
+    body: string,
+    options?: { parentId?: string | null; anchorText?: string | null }
+  ) =>
     requestJson<{ comment: CommentDTO }>(
       `/api/documents/${documentId}/comments`,
       {
         method: "POST",
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({
+          body,
+          ...(options?.parentId ? { parentId: options.parentId } : {}),
+          ...(options?.anchorText ? { anchorText: options.anchorText } : {}),
+        }),
       }
     ),
 

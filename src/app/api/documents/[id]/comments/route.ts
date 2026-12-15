@@ -23,6 +23,8 @@ export const POST = withErrorHandler<{ id: string }>(
 
     const payload = (await request.json().catch(() => null)) as {
       body?: unknown;
+      parentId?: unknown;
+      anchorText?: unknown;
     } | null;
 
     if (typeof payload?.body !== "string" || !payload.body.trim()) {
@@ -33,6 +35,14 @@ export const POST = withErrorHandler<{ id: string }>(
       documentId: id,
       userId: user.id,
       body: payload.body,
+      parentId:
+        typeof payload.parentId === "string" && payload.parentId.trim()
+          ? payload.parentId.trim()
+          : null,
+      anchorText:
+        typeof payload.anchorText === "string" && payload.anchorText.trim()
+          ? payload.anchorText.trim()
+          : null,
     });
 
     broadcastDocControl(id, {

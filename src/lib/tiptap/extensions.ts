@@ -24,6 +24,7 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import StarterKit from "@tiptap/starter-kit";
 import { BookmarkNode } from "@/lib/tiptap/bookmark-extension";
 import { CalloutNode } from "@/lib/tiptap/callout-extension";
+import { CommentHighlight } from "@/lib/tiptap/comment-highlight-extension";
 import { FootnoteNode } from "@/lib/tiptap/footnote-extension";
 import { mawlioLowlight } from "@/lib/tiptap/lowlight-instance";
 import { MathBlock, MathInline } from "@/lib/tiptap/math-extension";
@@ -265,6 +266,7 @@ export function createEditorExtensions(
     }),
     Subscript,
     Superscript,
+    CommentHighlight,
     Link.configure({
       openOnClick: false,
       autolink: true,

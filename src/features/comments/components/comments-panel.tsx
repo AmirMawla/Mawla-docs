@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2, MessageSquare, Send, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, Loader2, MessageSquare, Quote, Send, X } from "lucide-react";
 import { canComment } from "@/domain/policies/document.policy";
 import type { CommentDTO, Role, UserDTO } from "@/domain/types";
 import { Badge } from "@/components/ui/badge";
@@ -15,14 +15,21 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { CommentItem } from "@/features/comments/components/comment-item";
+import { MentionTextarea } from "@/features/comments/components/mention-textarea";
 import {
-  filterComments,
+  filterThreads,
+  groupCommentsIntoThreads,
   MAX_COMMENT_LENGTH,
   validateCommentBody,
   type CommentFilter,
 } from "@/features/comments/utils/comment-helpers";
+
+export interface PendingCommentAnchor {
+  from: number;
+  to: number;
+  text: string;
+}
 
 interface CommentsPanelProps {
   open: boolean;
@@ -35,11 +42,18 @@ interface CommentsPanelProps {
   isSubmitting: boolean;
   error: string | null;
   announcement: string;
+  activeCommentId?: string | null;
+  pendingAnchor?: PendingCommentAnchor | null;
+  suggestedUsers?: UserDTO[];
+  onSelectComment?: (commentId: string) => void;
+  onClearPendingAnchor?: () => void;
   onRetry: () => void;
   onAddComment: (
     body: string,
-    author: UserDTO | null
-  ) => Promise<{ ok: true } | { ok: false; error: string }>;
+    author: UserDTO | null,
+    options?: { parentId?: string | null; anchorText?: string | null }
+  ) => Promise<{ ok: true; comment: CommentDTO } | { ok: false; error: string }>;
+  onAnchorCreated?: (comment: CommentDTO, anchor: PendingCommentAnchor) => void;
   onToggleResolved: (comment: CommentDTO) => Promise<boolean>;
 }
 
@@ -120,8 +134,14 @@ function CommentsPanelBody({
   isSubmitting,
   error,
   announcement,
+  activeCommentId,
+  pendingAnchor,
+  suggestedUsers = [],
+  onSelectComment,
+  onClearPendingAnchor,
   onRetry,
   onAddComment,
+  onAnchorCreated,
   onToggleResolved,
 }: CommentsPanelProps) {
   const [filter, setFilter] = useState<CommentFilter>("open");
@@ -130,7 +150,40 @@ function CommentsPanelBody({
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const allowComment = canComment(effectiveRole);
-  const visibleComments = filterComments(comments, filter);
+  const allThreads = useMemo(
+    () => groupCommentsIntoThreads(comments),
+    [comments]
+  );
+  const visibleThreads = useMemo(
+    () => filterThreads(allThreads, filter),
+    [allThreads, filter]
+  );
+
+  // Deduplicate suggested users including existing commenters
+  const mentionCandidates = useMemo(() => {
+    const map = new Map<string, UserDTO>();
+    for (const user of suggestedUsers) {
+      map.set(user.id, user);
+    }
+    for (const c of comments) {
+      map.set(c.author.id, c.author);
+    }
+    return Array.from(map.values());
+  }, [suggestedUsers, comments]);
+
+  useEffect(() => {
+    if (!activeCommentId) return;
+    const targetThread = allThreads.find((t) => t.root.id === activeCommentId);
+    if (targetThread?.root.resolved && filter === "open") {
+      setFilter("all");
+    }
+    requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(
+        `[data-comment-card="${CSS.escape(activeCommentId)}"]`
+      );
+      card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }, [activeCommentId, allThreads, filter]);
 
   async function handleSubmit() {
     if (!allowComment || isSubmitting) return;
@@ -141,9 +194,16 @@ function CommentsPanelBody({
       return;
     }
 
+    const activeDraftAnchor = pendingAnchor ?? null;
     setFormError(null);
-    const result = await onAddComment(body, currentUser);
+    const result = await onAddComment(body, currentUser, {
+      anchorText: activeDraftAnchor?.text ?? null,
+    });
     if (result.ok) {
+      if (activeDraftAnchor && onAnchorCreated) {
+        onAnchorCreated(result.comment, activeDraftAnchor);
+      }
+      onClearPendingAnchor?.();
       setBody("");
       if (filter === "resolved") setFilter("open");
       requestAnimationFrame(() => {
@@ -200,7 +260,7 @@ function CommentsPanelBody({
               Retry
             </Button>
           </div>
-        ) : visibleComments.length === 0 ? (
+        ) : visibleThreads.length === 0 ? (
           <div className="flex flex-col items-center py-12 text-center">
             <MessageSquare className="mb-2 size-6 text-muted-foreground/60" />
             <p className="text-xs font-medium text-foreground">
@@ -212,19 +272,29 @@ function CommentsPanelBody({
             </p>
             <p className="mt-1 text-[11px] text-muted-foreground">
               {filter === "open"
-                ? "Start a conversation below."
+                ? "Select text or start a thread below."
                 : "Comments will appear here."}
             </p>
           </div>
         ) : (
           <div className="space-y-2.5">
-            {visibleComments.map((comment) => (
+            {visibleThreads.map((thread) => (
               <CommentItem
-                key={comment.id}
-                comment={comment}
+                key={thread.root.id}
+                comment={thread.root}
+                replies={thread.replies}
+                isActive={activeCommentId === thread.root.id}
+                allowReply={allowComment}
+                isSubmitting={isSubmitting}
+                currentUser={currentUser}
+                suggestedUsers={mentionCandidates}
+                onSelectThread={onSelectComment}
                 onToggleResolved={(c) => {
                   void onToggleResolved(c);
                 }}
+                onReply={(parentId, replyText, author) =>
+                  onAddComment(replyText, author, { parentId })
+                }
               />
             ))}
             <div ref={bottomRef} />
@@ -240,24 +310,42 @@ function CommentsPanelBody({
           }}
           className="border-t border-border/80 bg-muted/20 p-3"
         >
-          <Textarea
+          {pendingAnchor && (
+            <div className="mb-2 flex items-start justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px]">
+              <div className="flex min-w-0 items-start gap-1.5">
+                <Quote className="mt-0.5 size-3 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span className="line-clamp-2 italic text-foreground/85">
+                  &ldquo;{pendingAnchor.text}&rdquo;
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label="Clear selected text anchor"
+                onClick={() => onClearPendingAnchor?.()}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          )}
+
+          <MentionTextarea
             value={body}
             disabled={isSubmitting}
-            placeholder="Add a comment..."
-            aria-label="Add a comment"
+            placeholder={
+              pendingAnchor
+                ? "Comment on selected text... (@ to mention)"
+                : "Add a comment... (@ to mention)"
+            }
+            ariaLabel="Add a comment"
+            ariaInvalid={formError ? true : undefined}
             rows={2}
-            onChange={(e) => {
-              setBody(e.target.value);
+            suggestedUsers={mentionCandidates}
+            onChange={(val) => {
+              setBody(val);
               if (formError) setFormError(null);
             }}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                e.preventDefault();
-                void handleSubmit();
-              }
-            }}
-            aria-invalid={formError ? true : undefined}
-            className="min-h-16 resize-none bg-background text-sm"
+            onSubmitShortcut={() => void handleSubmit()}
           />
           {formError && (
             <p role="alert" className="mt-1 text-xs font-medium text-destructive">

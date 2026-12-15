@@ -51,4 +51,15 @@ describe("SanitizeHtmlContentSanitizer", () => {
     expect(cleaned).toContain('data-bookmark-id="bm-top"');
     expect(cleaned).toContain('data-footnote-id="fn-1"');
   });
+
+  it("preserves safe inline comment highlight attributes and discards malformed ones", () => {
+    const html =
+      '<p>Hello <span data-comment-id="cmt_abc123" class="mawlio-comment-highlight evil-class" onclick="alert(1)">world</span> and <span data-comment-id="bad id!">@bad</span></p>';
+    const cleaned = sanitizer.sanitize(html);
+    expect(cleaned).toContain('data-comment-id="cmt_abc123"');
+    expect(cleaned).toContain('class="mawlio-comment-highlight"');
+    expect(cleaned).not.toContain("evil-class");
+    expect(cleaned).not.toContain("onclick");
+    expect(cleaned).not.toContain("bad id!");
+  });
 });

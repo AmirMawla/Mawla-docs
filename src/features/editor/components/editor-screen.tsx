@@ -1,15 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { toast } from "sonner";
 import { DEFAULT_PAGE_SETUP } from "@/domain/page-setup";
-import { canEdit } from "@/domain/policies/document.policy";
+import { canComment, canEdit } from "@/domain/policies/document.policy";
+import type { CommentDTO, UserDTO } from "@/domain/types";
 import {
   useDocumentPresence,
   useRealtimeDocument,
 } from "@/features/collaboration";
-import { CommentsPanel, useComments } from "@/features/comments";
+import {
+  CommentsPanel,
+  type PendingCommentAnchor,
+  useComments,
+} from "@/features/comments";
 import { DocumentOutline } from "@/features/editor/components/document-outline";
 import { EditorHeader } from "@/features/editor/components/editor-header";
 import {
@@ -41,6 +46,9 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
   const [isOutlineOpen, setIsOutlineOpen] = useState(true);
   const [isFindOpen, setIsFindOpen] = useState(false);
   const [isPageSetupOpen, setIsPageSetupOpen] = useState(false);
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  const [pendingCommentAnchor, setPendingCommentAnchor] =
+    useState<PendingCommentAnchor | null>(null);
 
   const {
     currentUser,
@@ -67,19 +75,86 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
     savePageSetup,
   } = useDocumentEditor(documentId);
 
+  const editable = canEdit(effectiveRole);
+  const commentable = canComment(effectiveRole);
+  const isReady = screenState === "ready" && Boolean(document);
+
+  const handleStartInlineComment = useCallback(() => {
+    if (!commentable) return;
+    if (editor) {
+      const { from, to } = editor.state.selection;
+      if (to > from) {
+        const text = editor.state.doc.textBetween(from, to, " ").trim();
+        if (text) {
+          setPendingCommentAnchor({
+            from,
+            to,
+            text: text.slice(0, 280),
+          });
+        }
+      }
+    }
+    setIsCommentsOpen(true);
+  }, [commentable, editor]);
+
+  const handleAnchorCreated = useCallback(
+    (comment: CommentDTO, anchor: PendingCommentAnchor) => {
+      setActiveCommentId(comment.id);
+      if (!editor || !editable) return;
+      try {
+        editor
+          .chain()
+          .focus()
+          .setTextSelection({ from: anchor.from, to: anchor.to })
+          .setCommentHighlight(comment.id)
+          .run();
+      } catch {
+        // Ignore if document range shifted concurrently
+      }
+    },
+    [editor, editable]
+  );
+
+  const handleSelectCommentThread = useCallback(
+    (commentId: string) => {
+      setActiveCommentId(commentId);
+      setIsCommentsOpen(true);
+      if (!editor) return;
+      const target = editor.view.dom.querySelector<HTMLElement>(
+        `.mawlio-comment-highlight[data-comment-id="${CSS.escape(commentId)}"]`
+      );
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    },
+    [editor]
+  );
+
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && (event.key.toLowerCase() === "f" || event.key.toLowerCase() === "h")) {
         event.preventDefault();
         setIsFindOpen(true);
+      } else if (
+        (event.metaKey || event.ctrlKey) &&
+        event.altKey &&
+        event.key.toLowerCase() === "m"
+      ) {
+        event.preventDefault();
+        handleStartInlineComment();
       }
     }
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, []);
+  }, [handleStartInlineComment]);
 
-  const editable = canEdit(effectiveRole);
-  const isReady = screenState === "ready" && Boolean(document);
+  const suggestedMentionUsers = useMemo<UserDTO[]>(() => {
+    if (!document) return [];
+    const seen = new Map<string, UserDTO>();
+    seen.set(document.owner.id, document.owner);
+    for (const share of document.shares) {
+      seen.set(share.user.id, share.user);
+    }
+    return Array.from(seen.values());
+  }, [document]);
 
   const {
     comments,
@@ -277,6 +352,7 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
         canEdit={editable}
         spellCheck={spellCheck}
         onToggleSpellCheck={() => setSpellCheck((prev) => !prev)}
+        onAddInlineComment={handleStartInlineComment}
       />
 
       <FindReplaceBar
@@ -304,6 +380,9 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
             spellCheck={spellCheck}
             pageSetup={document.pageSetup ?? DEFAULT_PAGE_SETUP}
             currentUser={currentUser}
+            comments={comments}
+            activeCommentId={activeCommentId}
+            onCommentHighlightClick={handleSelectCommentThread}
             ydoc={ydoc}
             provider={provider}
             wsStatus={wsStatus}
@@ -331,8 +410,14 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
           isSubmitting={isSubmittingComment}
           error={commentsError}
           announcement={commentAnnouncement}
+          activeCommentId={activeCommentId}
+          pendingAnchor={pendingCommentAnchor}
+          suggestedUsers={suggestedMentionUsers}
+          onSelectComment={handleSelectCommentThread}
+          onClearPendingAnchor={() => setPendingCommentAnchor(null)}
           onRetry={retryComments}
           onAddComment={addComment}
+          onAnchorCreated={handleAnchorCreated}
           onToggleResolved={toggleResolved}
         />
       </div>

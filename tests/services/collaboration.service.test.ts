@@ -79,6 +79,55 @@ describe("CollaborationService", () => {
     expect(reopened.resolved).toBe(false);
   });
 
+  it("supports anchored root comments, flat thread replies, and cross-document parent rejection", async () => {
+    const { documentService, collaborationService } = buildServices();
+
+    const doc = await documentService.create({
+      userId: TEST_USERS.amir.id,
+      title: "Thread Doc",
+    });
+    const otherDoc = await documentService.create({
+      userId: TEST_USERS.amir.id,
+      title: "Other Doc",
+    });
+
+    const root = await collaborationService.addComment({
+      documentId: doc.id,
+      userId: TEST_USERS.amir.id,
+      body: "Tighten the SLA language",
+      anchorText: "  99.95% uptime guarantee  ",
+    });
+    expect(root.parentId).toBeNull();
+    expect(root.anchorText).toBe("99.95% uptime guarantee");
+
+    const reply1 = await collaborationService.addComment({
+      documentId: doc.id,
+      userId: TEST_USERS.amir.id,
+      body: "Updated to 99.99%",
+      parentId: root.id,
+    });
+    expect(reply1.parentId).toBe(root.id);
+    expect(reply1.anchorText).toBeNull();
+
+    // Replying to a reply attaches to root thread for 1-level threading
+    const replyToReply = await collaborationService.addComment({
+      documentId: doc.id,
+      userId: TEST_USERS.amir.id,
+      body: "Looks good now",
+      parentId: reply1.id,
+    });
+    expect(replyToReply.parentId).toBe(root.id);
+
+    await expect(
+      collaborationService.addComment({
+        documentId: otherDoc.id,
+        userId: TEST_USERS.amir.id,
+        body: "Wrong doc parent",
+        parentId: root.id,
+      })
+    ).rejects.toThrow("Parent comment not found");
+  });
+
   it("tracks presence within a 15-second window and returns caller effectiveRole", async () => {
     const { documentService, shareService, collaborationService } =
       buildServices();

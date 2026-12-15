@@ -145,8 +145,11 @@ export function useComments({
   const addComment = useCallback(
     async (
       rawBody: string,
-      author: UserDTO | null
-    ): Promise<{ ok: true } | { ok: false; error: string }> => {
+      author: UserDTO | null,
+      options?: { parentId?: string | null; anchorText?: string | null }
+    ): Promise<
+      { ok: true; comment: CommentDTO } | { ok: false; error: string }
+    > => {
       const validation = validateCommentBody(rawBody);
       if (!validation.valid) {
         return { ok: false, error: validation.error };
@@ -158,6 +161,8 @@ export function useComments({
             id: tempId,
             documentId,
             authorId: author.id,
+            parentId: options?.parentId ?? null,
+            anchorText: options?.anchorText ?? null,
             body: validation.body,
             resolved: false,
             createdAt: new Date(),
@@ -173,14 +178,15 @@ export function useComments({
       try {
         const { comment } = await commentsApi.create(
           documentId,
-          validation.body
+          validation.body,
+          options
         );
         setComments((prev) => {
           if (!optimisticComment) return [...prev, comment];
           return prev.map((item) => (item.id === tempId ? comment : item));
         });
-        setAnnouncement("Comment added");
-        return { ok: true };
+        setAnnouncement(options?.parentId ? "Reply added" : "Comment added");
+        return { ok: true, comment };
       } catch (err) {
         if (optimisticComment) {
           setComments((prev) => prev.filter((item) => item.id !== tempId));

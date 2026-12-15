@@ -671,11 +671,15 @@ export class FakeCommentRepository implements ICommentRepository {
     documentId: string;
     authorId: string;
     body: string;
+    parentId?: string | null;
+    anchorText?: string | null;
   }): Promise<CommentDTO> {
     const comment: CommentDTO = {
       id: this.store.nextId("cmt"),
       documentId: input.documentId,
       authorId: input.authorId,
+      parentId: input.parentId ?? null,
+      anchorText: input.anchorText ?? null,
       body: input.body,
       resolved: false,
       createdAt: new Date(),

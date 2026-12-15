@@ -6,6 +6,8 @@ export interface ICommentRepository {
     documentId: string;
     authorId: string;
     body: string;
+    parentId?: string | null;
+    anchorText?: string | null;
   }): Promise<CommentDTO>;
   findByIdForDocument(
     commentId: string,

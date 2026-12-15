@@ -45,6 +45,8 @@ export class CollaborationService {
     documentId: string;
     userId: string;
     body: string;
+    parentId?: string | null;
+    anchorText?: string | null;
   }): Promise<CommentDTO> {
     const { exists, role } = await this.documentRepo.getUserRole(
       input.documentId,
@@ -63,10 +65,29 @@ export class CollaborationService {
       throw new ValidationError("Comment must be 2000 characters or fewer");
     }
 
+    let resolvedParentId: string | null = null;
+    if (input.parentId) {
+      const parent = await this.commentRepo.findByIdForDocument(
+        input.parentId,
+        input.documentId
+      );
+      if (!parent) {
+        throw new NotFoundError("Parent comment not found for this document");
+      }
+      resolvedParentId = parent.parentId ?? parent.id;
+    }
+
+    const cleanAnchorText =
+      !resolvedParentId && input.anchorText?.trim()
+        ? input.anchorText.trim().slice(0, 280)
+        : null;
+
     return this.commentRepo.create({
       documentId: input.documentId,
       authorId: input.userId,
       body: text,
+      parentId: resolvedParentId,
+      anchorText: cleanAnchorText,
     });
   }
 

@@ -102,6 +102,8 @@ export interface CommentDTO {
   id: string;
   documentId: string;
   authorId: string;
+  parentId?: string | null;
+  anchorText?: string | null;
   body: string;
   resolved: boolean;
   createdAt: Date;

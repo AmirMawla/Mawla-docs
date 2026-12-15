@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   countComments,
   filterComments,
+  filterThreads,
+  groupCommentsIntoThreads,
   MAX_COMMENT_LENGTH,
+  parseBodyWithMentions,
   validateCommentBody,
 } from "@/features/comments/utils/comment-helpers";
 import { buildComment } from "../helpers/builders";
@@ -36,6 +39,45 @@ describe("comments utils", () => {
       "1",
       "3",
       "2",
+    ]);
+  });
+
+  it("groups replies under root comment threads and excludes replies from root thread counts", () => {
+    const root = buildComment({
+      id: "c1",
+      resolved: false,
+      createdAt: new Date("2026-12-07T10:00:00Z"),
+    });
+    const reply = buildComment({
+      id: "c2",
+      parentId: "c1",
+      body: "Agreed @Sara",
+      createdAt: new Date("2026-12-07T10:01:00Z"),
+    });
+    const resolvedRoot = buildComment({
+      id: "c3",
+      resolved: true,
+      createdAt: new Date("2026-12-07T10:02:00Z"),
+    });
+
+    const threads = groupCommentsIntoThreads([reply, resolvedRoot, root]);
+    expect(threads).toHaveLength(2);
+    expect(threads[0].root.id).toBe("c1");
+    expect(threads[0].replies.map((r) => r.id)).toEqual(["c2"]);
+    expect(countComments([root, reply, resolvedRoot])).toEqual({
+      open: 1,
+      resolved: 1,
+      all: 2,
+    });
+    expect(filterThreads(threads, "open")).toHaveLength(1);
+    expect(filterThreads(threads, "resolved")).toHaveLength(1);
+  });
+
+  it("parses @mentions cleanly without treating raw text as HTML", () => {
+    expect(parseBodyWithMentions("Hey @SaraMawla check <script>")).toEqual([
+      { type: "text", value: "Hey " },
+      { type: "mention", value: "@SaraMawla check" },
+      { type: "text", value: " <script>" },
     ]);
   });
 });

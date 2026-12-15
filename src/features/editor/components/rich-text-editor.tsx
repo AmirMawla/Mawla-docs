@@ -14,7 +14,7 @@ import {
   resolvePageGeometry,
 } from "@/domain/page-setup";
 import type * as Y from "yjs";
-import type { UserDTO } from "@/domain/types";
+import type { CommentDTO, UserDTO } from "@/domain/types";
 import type {
   CollabConnectionStatus,
   CollabProviderLike,
@@ -47,6 +47,9 @@ interface RichTextEditorProps {
   spellCheck?: boolean;
   pageSetup?: DocumentPageSetup;
   currentUser: UserDTO | null;
+  comments?: CommentDTO[];
+  activeCommentId?: string | null;
+  onCommentHighlightClick?: (commentId: string) => void;
   ydoc: Y.Doc | null;
   provider: CollabProviderLike | null;
   wsStatus: CollabConnectionStatus;
@@ -183,6 +186,9 @@ function RichTextEditorInner({
   spellCheck = true,
   pageSetup = DEFAULT_PAGE_SETUP,
   currentUser,
+  comments = [],
+  activeCommentId = null,
+  onCommentHighlightClick,
   ydoc,
   provider,
   isSynced,
@@ -203,6 +209,7 @@ function RichTextEditorInner({
   const onContentSyncedRef = useRef(onContentSynced);
   const onManualSaveRef = useRef(onManualSave);
   const onPageCountChangeRef = useRef(onPageCountChange);
+  const onCommentHighlightClickRef = useRef(onCommentHighlightClick);
 
   canEditRef.current = canEdit;
   onLocalActivityRef.current = onLocalActivity;
@@ -211,6 +218,7 @@ function RichTextEditorInner({
   onContentSyncedRef.current = onContentSynced;
   onManualSaveRef.current = onManualSave;
   onPageCountChangeRef.current = onPageCountChange;
+  onCommentHighlightClickRef.current = onCommentHighlightClick;
 
   const isProgrammaticSyncRef = useRef(false);
   const lastAppliedKeyRef = useRef<string>("");
@@ -352,6 +360,56 @@ function RichTextEditorInner({
     if (!editor) return;
     editor.commands.setPaginationPageSetup(pageSetup);
   }, [editor, pageSetup]);
+
+  useEffect(() => {
+    if (!editor) return;
+    const dom = editor.view.dom;
+    const handleClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const highlightEl = target?.closest<HTMLElement>(
+        ".mawlio-comment-highlight[data-comment-id]"
+      );
+      const commentId = highlightEl?.getAttribute("data-comment-id");
+      if (commentId) {
+        onCommentHighlightClickRef.current?.(commentId);
+      }
+    };
+    dom.addEventListener("click", handleClick);
+    return () => dom.removeEventListener("click", handleClick);
+  }, [editor]);
+
+  useEffect(() => {
+    if (!editor) return;
+    const statusMap = new Map<string, boolean>();
+    for (const c of comments) {
+      if (!c.parentId) {
+        statusMap.set(c.id, c.resolved);
+      }
+    }
+
+    const syncHighlightStates = () => {
+      const nodes = editor.view.dom.querySelectorAll<HTMLElement>(
+        ".mawlio-comment-highlight[data-comment-id]"
+      );
+      for (const el of nodes) {
+        const id = el.getAttribute("data-comment-id");
+        if (!id) continue;
+        if (activeCommentId && id === activeCommentId) {
+          el.setAttribute("data-comment-state", "active");
+        } else if (statusMap.get(id) === true) {
+          el.setAttribute("data-comment-state", "resolved");
+        } else {
+          el.setAttribute("data-comment-state", "open");
+        }
+      }
+    };
+
+    syncHighlightStates();
+    editor.on("transaction", syncHighlightStates);
+    return () => {
+      editor.off("transaction", syncHighlightStates);
+    };
+  }, [editor, comments, activeCommentId]);
 
   // Keep caret user info up-to-date when name or profile photo changes
   useEffect(() => {

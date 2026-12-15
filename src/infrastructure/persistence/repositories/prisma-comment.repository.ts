@@ -18,12 +18,16 @@ export class PrismaCommentRepository implements ICommentRepository {
     documentId: string;
     authorId: string;
     body: string;
+    parentId?: string | null;
+    anchorText?: string | null;
   }): Promise<CommentDTO> {
     const comment = await prisma.comment.create({
       data: {
         documentId: input.documentId,
         authorId: input.authorId,
         body: input.body,
+        parentId: input.parentId ?? null,
+        anchorText: input.anchorText ?? null,
       },
       include: { author: { select: PRISMA_USER_SELECT } },
     });

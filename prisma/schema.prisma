@@ -171,15 +171,20 @@ model Comment {
   id         String   @id @default(cuid())
   documentId String
   authorId   String
+  parentId   String?
+  anchorText String?  @db.Text
   body       String   @db.Text
   resolved   Boolean  @default(false)
   createdAt  DateTime @default(now())
 
-  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  author   User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  document Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  author   User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent   Comment?  @relation("CommentThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[] @relation("CommentThread")
 
   @@index([documentId])
   @@index([authorId])
+  @@index([parentId])
   @@map("comments")
 }
 

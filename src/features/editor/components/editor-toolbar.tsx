@@ -22,6 +22,7 @@ import {
   ListChecks,
   ListOrdered,
   Loader2,
+  MessageSquarePlus,
   MessageSquareWarning,
   Minus,
   Paintbrush,
@@ -62,6 +63,7 @@ interface EditorToolbarProps {
   canEdit: boolean;
   spellCheck: boolean;
   onToggleSpellCheck: () => void;
+  onAddInlineComment?: () => void;
 }
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -108,6 +110,7 @@ export function EditorToolbar({
   canEdit,
   spellCheck,
   onToggleSpellCheck,
+  onAddInlineComment,
 }: EditorToolbarProps) {
   if (!editor || !canEdit) {
     return null;
@@ -119,6 +122,7 @@ export function EditorToolbar({
       documentId={documentId}
       spellCheck={spellCheck}
       onToggleSpellCheck={onToggleSpellCheck}
+      onAddInlineComment={onAddInlineComment}
     />
   );
 }
@@ -128,11 +132,13 @@ function EditorToolbarInner({
   documentId,
   spellCheck,
   onToggleSpellCheck,
+  onAddInlineComment,
 }: {
   editor: Editor;
   documentId: string;
   spellCheck: boolean;
   onToggleSpellCheck: () => void;
+  onAddInlineComment?: () => void;
 }) {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -669,6 +675,14 @@ function EditorToolbarInner({
           isActive={spellCheck}
           onClick={onToggleSpellCheck}
         />
+
+        {onAddInlineComment && (
+          <ToolbarButton
+            label="Add comment on selection"
+            icon={MessageSquarePlus}
+            onClick={onAddInlineComment}
+          />
+        )}
       </div>
     </div>
   );
