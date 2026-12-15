@@ -2,8 +2,11 @@ import type {
   DocumentDetailDTO,
   DocumentDTO,
   DocumentListSourceItem,
+  LinkAccess,
   Role,
+  ShareRole,
 } from "@/domain/types";
+import { resolveHighestRole } from "@/domain/policies/document.policy";
 import { prisma } from "@/lib/prisma";
 import type { IDocumentRepository } from "@/domain/repositories/document.repository.interface";
 import {
@@ -11,7 +14,12 @@ import {
   mapDocumentListItemToDTO,
   mapDocumentToDTO,
 } from "@/infrastructure/persistence/mappers/document.mapper";
-import { toDomainShareRole } from "@/infrastructure/persistence/mappers/share.mapper";
+import {
+  toDomainLinkAccess,
+  toDomainShareRole,
+  toPrismaLinkAccess,
+  toPrismaShareRole,
+} from "@/infrastructure/persistence/mappers/share.mapper";
 import { PRISMA_USER_SELECT } from "@/infrastructure/persistence/mappers/user.mapper";
 
 export class PrismaDocumentRepository implements IDocumentRepository {
@@ -99,6 +107,8 @@ export class PrismaDocumentRepository implements IDocumentRepository {
       where: { id: documentId },
       select: {
         ownerId: true,
+        linkAccess: true,
+        linkRole: true,
         shares: {
           where: { userId },
           select: { role: true },
@@ -114,10 +124,13 @@ export class PrismaDocumentRepository implements IDocumentRepository {
       return { exists: true, role: "OWNER" };
     }
     const share = doc.shares[0];
-    if (!share) {
-      return { exists: true, role: null };
-    }
-    return { exists: true, role: toDomainShareRole(share.role) };
+    const memberRole = share ? toDomainShareRole(share.role) : null;
+    const effective = resolveHighestRole(
+      memberRole,
+      toDomainLinkAccess(doc.linkAccess),
+      toDomainShareRole(doc.linkRole)
+    );
+    return { exists: true, role: effective };
   }
 
   async createWithInitialVersion(input: {
@@ -166,6 +179,70 @@ export class PrismaDocumentRepository implements IDocumentRepository {
       include: { owner: { select: PRISMA_USER_SELECT } },
     });
     return mapDocumentToDTO(updated);
+  }
+
+  async updateLinkAccess(
+    id: string,
+    input: { linkAccess: LinkAccess; linkRole: ShareRole }
+  ): Promise<DocumentDTO> {
+    const updated = await prisma.document.update({
+      where: { id },
+      data: {
+        linkAccess: toPrismaLinkAccess(input.linkAccess),
+        linkRole: toPrismaShareRole(input.linkRole),
+      },
+      include: { owner: { select: PRISMA_USER_SELECT } },
+    });
+    return mapDocumentToDTO(updated);
+  }
+
+  async transferOwnership(input: {
+    documentId: string;
+    currentOwnerId: string;
+    newOwnerId: string;
+  }): Promise<DocumentDetailDTO> {
+    return prisma.$transaction(async (tx) => {
+      await tx.documentShare.deleteMany({
+        where: { documentId: input.documentId, userId: input.newOwnerId },
+      });
+      await tx.document.update({
+        where: { id: input.documentId },
+        data: { ownerId: input.newOwnerId },
+      });
+      await tx.documentShare.upsert({
+        where: {
+          documentId_userId: {
+            documentId: input.documentId,
+            userId: input.currentOwnerId,
+          },
+        },
+        update: { role: toPrismaShareRole("EDITOR") },
+        create: {
+          documentId: input.documentId,
+          userId: input.currentOwnerId,
+          role: toPrismaShareRole("EDITOR"),
+        },
+      });
+      const detail = await tx.document.findUniqueOrThrow({
+        where: { id: input.documentId },
+        include: {
+          owner: { select: PRISMA_USER_SELECT },
+          shares: {
+            orderBy: { createdAt: "asc" },
+            include: { user: { select: PRISMA_USER_SELECT } },
+          },
+          comments: {
+            orderBy: { createdAt: "asc" },
+            include: { author: { select: PRISMA_USER_SELECT } },
+          },
+          versions: {
+            orderBy: { createdAt: "desc" },
+            include: { createdBy: { select: PRISMA_USER_SELECT } },
+          },
+        },
+      });
+      return mapDocumentDetailToDTO(detail);
+    });
   }
 
   async delete(id: string): Promise<void> {

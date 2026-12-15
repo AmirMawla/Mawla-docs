@@ -4,7 +4,13 @@ import type { IDocumentRepository } from "@/domain/repositories/document.reposit
 import type { IShareRepository } from "@/domain/repositories/share.repository.interface";
 import type { IUserRepository } from "@/domain/repositories/user.repository.interface";
 import type { IEmailQueuePublisher } from "@/domain/services/email-queue.interface";
-import type { ShareDTO, ShareRole } from "@/domain/types";
+import type {
+  DocumentDetailDTO,
+  DocumentDTO,
+  LinkAccess,
+  ShareDTO,
+  ShareRole,
+} from "@/domain/types";
 
 export class ShareService {
   constructor(
@@ -106,5 +112,38 @@ export class ShareService {
     }
 
     return this.shareRepo.findByDocumentId(input.documentId);
+  }
+
+  async updateLinkAccess(input: {
+    documentId: string;
+    ownerId: string;
+    linkAccess: LinkAccess;
+    linkRole: ShareRole;
+  }): Promise<DocumentDTO> {
+    await this.assertOwner(input.documentId, input.ownerId);
+    return this.documentRepo.updateLinkAccess(input.documentId, {
+      linkAccess: input.linkAccess,
+      linkRole: input.linkRole,
+    });
+  }
+
+  async transferOwnership(input: {
+    documentId: string;
+    ownerId: string;
+    targetUserId: string;
+  }): Promise<DocumentDetailDTO> {
+    await this.assertOwner(input.documentId, input.ownerId);
+    if (input.targetUserId === input.ownerId) {
+      throw new ValidationError("You are already the owner of this document");
+    }
+    const targetUser = await this.userRepo.findById(input.targetUserId);
+    if (!targetUser) {
+      throw new NotFoundError("Target user not found");
+    }
+    return this.documentRepo.transferOwnership({
+      documentId: input.documentId,
+      currentOwnerId: input.ownerId,
+      newOwnerId: input.targetUserId,
+    });
   }
 }

@@ -20,6 +20,7 @@ import type {
   DocumentDTO,
   DocumentImageDTO,
   DocumentListSourceItem,
+  LinkAccess,
   PasswordResetTokenDTO,
   PresenceDTO,
   Role,
@@ -50,6 +51,8 @@ interface StoredDocument {
   title: string;
   content: string;
   pageSetupJson?: string | null;
+  linkAccess?: LinkAccess;
+  linkRole?: ShareRole;
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -449,6 +452,8 @@ export class FakeDocumentRepository implements IDocumentRepository {
     return {
       ...doc,
       pageSetup: parsePageSetupJson(doc.pageSetupJson),
+      linkAccess: doc.linkAccess ?? "RESTRICTED",
+      linkRole: doc.linkRole ?? "VIEWER",
       owner: this.store.getUserOrThrow(doc.ownerId),
     };
   }
@@ -474,6 +479,8 @@ export class FakeDocumentRepository implements IDocumentRepository {
     return {
       ...doc,
       pageSetup: parsePageSetupJson(doc.pageSetupJson),
+      linkAccess: doc.linkAccess ?? "RESTRICTED",
+      linkRole: doc.linkRole ?? "VIEWER",
       owner: this.store.getUserOrThrow(doc.ownerId),
       shares,
       comments,
@@ -491,7 +498,13 @@ export class FakeDocumentRepository implements IDocumentRepository {
     const share = this.store.shares.find(
       (s) => s.documentId === documentId && s.userId === userId
     );
-    return { exists: true, role: share ? share.role : null };
+    const { resolveHighestRole } = await import("@/domain/policies/document.policy");
+    const role = resolveHighestRole(
+      share ? share.role : null,
+      doc.linkAccess ?? "RESTRICTED",
+      doc.linkRole ?? "VIEWER"
+    );
+    return { exists: true, role };
   }
 
   async createWithInitialVersion(input: {
@@ -539,8 +552,53 @@ export class FakeDocumentRepository implements IDocumentRepository {
     return {
       ...doc,
       pageSetup: parsePageSetupJson(doc.pageSetupJson),
+      linkAccess: doc.linkAccess ?? "RESTRICTED",
+      linkRole: doc.linkRole ?? "VIEWER",
       owner: this.store.getUserOrThrow(doc.ownerId),
     };
+  }
+
+  async updateLinkAccess(
+    id: string,
+    input: { linkAccess: LinkAccess; linkRole: ShareRole }
+  ): Promise<DocumentDTO> {
+    const doc = this.store.documents.find((d) => d.id === id);
+    if (!doc) throw new Error(`Missing document ${id}`);
+    doc.linkAccess = input.linkAccess;
+    doc.linkRole = input.linkRole;
+    doc.updatedAt = new Date();
+    const { parsePageSetupJson } = await import("@/domain/page-setup");
+    return {
+      ...doc,
+      pageSetup: parsePageSetupJson(doc.pageSetupJson),
+      linkAccess: doc.linkAccess,
+      linkRole: doc.linkRole,
+      owner: this.store.getUserOrThrow(doc.ownerId),
+    };
+  }
+
+  async transferOwnership(input: {
+    documentId: string;
+    currentOwnerId: string;
+    newOwnerId: string;
+  }): Promise<DocumentDetailDTO> {
+    const doc = this.store.documents.find((d) => d.id === input.documentId);
+    if (!doc) throw new Error(`Missing document ${input.documentId}`);
+    doc.ownerId = input.newOwnerId;
+    doc.updatedAt = new Date();
+    this.store.shares = this.store.shares.filter(
+      (s) => !(s.documentId === input.documentId && s.userId === input.newOwnerId)
+    );
+    this.store.shares.push({
+      id: this.store.nextId("shr"),
+      documentId: input.documentId,
+      userId: input.currentOwnerId,
+      role: "EDITOR",
+      createdAt: new Date(),
+    });
+    const detail = await this.findDetailById(input.documentId);
+    if (!detail) throw new Error(`Missing document ${input.documentId}`);
+    return detail;
   }
 
   async delete(id: string): Promise<void> {

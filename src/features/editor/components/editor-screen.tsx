@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { toast } from "sonner";
 import { DEFAULT_PAGE_SETUP } from "@/domain/page-setup";
-import { canComment, canEdit } from "@/domain/policies/document.policy";
+import {
+  canComment,
+  canEdit,
+  canSuggest,
+} from "@/domain/policies/document.policy";
+import type { EditorMode } from "@/lib/tiptap/suggestion-extension";
 import type { CommentDTO, UserDTO } from "@/domain/types";
 import {
   useDocumentPresence,
@@ -49,6 +54,10 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
   const [pendingCommentAnchor, setPendingCommentAnchor] =
     useState<PendingCommentAnchor | null>(null);
+  const [editorMode, setEditorMode] = useState<EditorMode>("editing");
+  const [followingUserId, setFollowingUserId] = useState<string | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const isProgrammaticFollowScrollRef = useRef(false);
 
   const {
     currentUser,
@@ -64,6 +73,8 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
     refreshDocumentSilently,
     handleAccessRevoked,
     handleSharesChanged,
+    handleLinkAccessChanged,
+    handleOwnershipTransferred,
     handleLiveRoleSync,
     handleAccessLost,
     applySavedDocument,
@@ -76,8 +87,20 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
   } = useDocumentEditor(documentId);
 
   const editable = canEdit(effectiveRole);
+  const suggestable = canSuggest(effectiveRole);
   const commentable = canComment(effectiveRole);
   const isReady = screenState === "ready" && Boolean(document);
+
+  useEffect(() => {
+    if (!effectiveRole) return;
+    if (canEdit(effectiveRole)) {
+      setEditorMode((prev) => (prev === "viewing" ? "editing" : prev));
+    } else if (canSuggest(effectiveRole)) {
+      setEditorMode("suggesting");
+    } else {
+      setEditorMode("viewing");
+    }
+  }, [effectiveRole]);
 
   const handleStartInlineComment = useCallback(() => {
     if (!commentable) return;
@@ -264,6 +287,7 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
     hasYjsContent,
     collaborators: liveCollaborators,
     markTyping,
+    updateViewportRatio,
   } = useRealtimeDocument({
     documentId,
     currentUser,
@@ -282,6 +306,46 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
 
   const collaborators =
     syncMode !== "none" ? liveCollaborators : pollingCollaborators;
+
+  // Broadcast viewport scroll ratio and smoothly track followed collaborator
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el || !isReady) return;
+    let rafId: number | null = null;
+    const onScroll = () => {
+      if (isProgrammaticFollowScrollRef.current) return;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const maxScroll = Math.max(1, el.scrollHeight - el.clientHeight);
+        updateViewportRatio(el.scrollTop / maxScroll);
+      });
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [isReady, updateViewportRatio]);
+
+  useEffect(() => {
+    if (!followingUserId) return;
+    const target = collaborators.find((c) => c.id === followingUserId);
+    if (!target) {
+      setFollowingUserId(null);
+      return;
+    }
+    const ratio =
+      "viewportTopRatio" in target ? target.viewportTopRatio : null;
+    const el = mainRef.current;
+    if (el && typeof ratio === "number") {
+      const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+      isProgrammaticFollowScrollRef.current = true;
+      el.scrollTo({ top: maxScroll * ratio, behavior: "smooth" });
+      setTimeout(() => {
+        isProgrammaticFollowScrollRef.current = false;
+      }, 280);
+    }
+  }, [collaborators, followingUserId]);
 
   const getCurrentHtml = useCallback(() => {
     return editor?.getHTML() ?? document?.content ?? "";
@@ -320,15 +384,22 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--doc-canvas)]">
       <EditorHeader
+        editor={editor}
         documentId={document.id}
         title={document.title}
         owner={document.owner}
         shares={document.shares}
+        linkAccess={document.linkAccess}
+        linkRole={document.linkRole}
         role={effectiveRole}
         canEdit={editable}
+        editorMode={editorMode}
+        onEditorModeChange={setEditorMode}
         saveStatus={saveStatus}
         currentUserId={currentUser?.id ?? null}
         collaborators={collaborators}
+        followingUserId={followingUserId}
+        onFollowUser={setFollowingUserId}
         openCommentsCount={commentCounts.open}
         isCommentsOpen={isCommentsOpen}
         onToggleComments={() => setIsCommentsOpen((prev) => !prev)}
@@ -339,12 +410,14 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
         onOpenHistory={() => setIsHistoryOpen(true)}
         getHtml={getCurrentHtml}
         onSharesChanged={handleSharesChanged}
+        onLinkAccessChanged={handleLinkAccessChanged}
+        onOwnershipTransferred={handleOwnershipTransferred}
         onSaveTitle={saveTitle}
         onManualSave={saveNow}
         onRetrySave={retrySave}
       />
 
-      {!editable && <ViewerBanner revoked={accessRevokedNotice} />}
+      {!editable && <ViewerBanner revoked={accessRevokedNotice} role={effectiveRole} />}
 
       <EditorToolbar
         editor={editor}
@@ -369,14 +442,20 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
           onClose={() => setIsOutlineOpen(false)}
         />
 
-        <main className="print-main-area min-w-0 flex-1 overflow-x-auto px-4 py-6 sm:px-8 sm:py-10">
+        <main
+          ref={mainRef}
+          className="print-main-area min-w-0 flex-1 overflow-x-auto px-4 py-6 sm:px-8 sm:py-10"
+        >
           <RichTextEditor
             documentId={document.id}
             title={document.title}
             initialContent={document.content}
             contentSyncKey={contentSyncKey}
             restoreEvent={restoreEvent}
-            canEdit={editable}
+            canEdit={
+              editable || (suggestable && editorMode === "suggesting")
+            }
+            editorMode={editorMode}
             spellCheck={spellCheck}
             pageSetup={document.pageSetup ?? DEFAULT_PAGE_SETUP}
             currentUser={currentUser}

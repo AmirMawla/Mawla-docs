@@ -206,3 +206,4 @@ export function TableToolbar({ editor, canEdit }: TableToolbarProps) {
     </div>
   );
 }
+

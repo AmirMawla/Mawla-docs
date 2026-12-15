@@ -23,8 +23,14 @@ export const POST = withErrorHandler<{ id: string }>(
       throw new ValidationError("email is required");
     }
 
-    if (body?.role !== "EDITOR" && body?.role !== "VIEWER") {
-      throw new ValidationError("role must be either EDITOR or VIEWER");
+    if (
+      body?.role !== "EDITOR" &&
+      body?.role !== "COMMENTER" &&
+      body?.role !== "VIEWER"
+    ) {
+      throw new ValidationError(
+        "role must be EDITOR, COMMENTER, or VIEWER"
+      );
     }
 
     const shares = await shareService.grantOrUpdateShare({

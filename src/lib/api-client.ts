@@ -6,6 +6,7 @@ import type {
   DocumentDTO,
   DocumentImageDTO,
   DocumentListItemDTO,
+  LinkAccess,
   PresenceHeartbeatDTO,
   Role,
   ShareDTO,
@@ -160,6 +161,27 @@ export const sharesApi = {
       `/api/documents/${documentId}/shares/${userId}`,
       {
         method: "DELETE",
+      }
+    ),
+
+  updateLinkAccess: (
+    documentId: string,
+    input: { linkAccess: LinkAccess; linkRole: ShareRole }
+  ) =>
+    requestJson<{ linkAccess: LinkAccess; linkRole: ShareRole }>(
+      `/api/documents/${documentId}/link-access`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }
+    ),
+
+  transferOwnership: (documentId: string, targetUserId: string) =>
+    requestJson<{ document: DocumentDetailDTO }>(
+      `/api/documents/${documentId}/transfer`,
+      {
+        method: "POST",
+        body: JSON.stringify({ targetUserId }),
       }
     ),
 };

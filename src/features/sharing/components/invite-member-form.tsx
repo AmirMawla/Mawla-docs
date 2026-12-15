@@ -369,6 +369,7 @@ export function InviteMemberForm({
             </SelectTrigger>
             <SelectContent align="end">
               <SelectItem value="VIEWER">Viewer</SelectItem>
+              <SelectItem value="COMMENTER">Commenter</SelectItem>
               <SelectItem value="EDITOR">Editor</SelectItem>
             </SelectContent>
           </Select>

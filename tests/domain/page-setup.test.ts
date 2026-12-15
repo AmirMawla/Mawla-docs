@@ -57,3 +57,4 @@ describe("DocumentPageSetup & geometry calculations", () => {
     expect(geom.contentHeightPx).toBe(794 - 96);
   });
 });
+

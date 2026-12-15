@@ -30,6 +30,7 @@ interface AwarenessUserState {
   color?: string;
   image?: string | null;
   lastTypedAt?: number;
+  viewportTopRatio?: number;
 }
 
 interface UseRealtimeDocumentOptions {
@@ -55,6 +56,11 @@ function buildPresenceFromAwareness(
     const isTyping =
       typeof user.lastTypedAt === "number" &&
       nowMs - user.lastTypedAt < TYPING_TIMEOUT_MS;
+    const viewportTopRatio =
+      typeof user.viewportTopRatio === "number" &&
+      Number.isFinite(user.viewportTopRatio)
+        ? Math.max(0, Math.min(1, user.viewportTopRatio))
+        : null;
 
     const existing = byUser.get(user.id);
     if (!existing) {
@@ -66,9 +72,14 @@ function buildPresenceFromAwareness(
         image: user.image ?? null,
         lastSeenAt: new Date(nowMs),
         isTyping,
+        viewportTopRatio,
       });
-    } else if (isTyping && !existing.isTyping) {
-      byUser.set(user.id, { ...existing, isTyping: true });
+    } else {
+      byUser.set(user.id, {
+        ...existing,
+        isTyping: existing.isTyping || isTyping,
+        viewportTopRatio: viewportTopRatio ?? existing.viewportTopRatio ?? null,
+      });
     }
   });
 
@@ -375,6 +386,9 @@ export function useRealtimeDocument({
     if (!provider || !user) return;
 
     const now = Date.now();
+    const prevUserField = (
+      provider.awareness.getLocalState() as { user?: AwarenessUserState } | null
+    )?.user;
     provider.awareness.setLocalStateField("user", {
       id: user.id,
       name: user.name,
@@ -382,6 +396,7 @@ export function useRealtimeDocument({
       color: user.avatarColor || "#0f766e",
       image: user.image ?? null,
       lastTypedAt: now,
+      viewportTopRatio: prevUserField?.viewportTopRatio,
     });
 
     if (typingTimerRef.current) {
@@ -391,6 +406,11 @@ export function useRealtimeDocument({
       const activeProvider = providerRef.current;
       const activeUser = userRef.current;
       if (!activeProvider || !activeUser) return;
+      const latestField = (
+        activeProvider.awareness.getLocalState() as {
+          user?: AwarenessUserState;
+        } | null
+      )?.user;
       activeProvider.awareness.setLocalStateField("user", {
         id: activeUser.id,
         name: activeUser.name,
@@ -398,8 +418,34 @@ export function useRealtimeDocument({
         color: activeUser.avatarColor || "#0f766e",
         image: activeUser.image ?? null,
         lastTypedAt: 0,
+        viewportTopRatio: latestField?.viewportTopRatio,
       });
     }, TYPING_TIMEOUT_MS);
+  }, []);
+
+  const updateViewportRatio = useCallback((ratio: number) => {
+    const provider = providerRef.current;
+    const user = userRef.current;
+    if (!provider || !user) return;
+    const clamped = Math.max(0, Math.min(1, Number(ratio.toFixed(4))));
+    const prevUserField = (
+      provider.awareness.getLocalState() as { user?: AwarenessUserState } | null
+    )?.user;
+    if (
+      prevUserField?.viewportTopRatio !== undefined &&
+      Math.abs(prevUserField.viewportTopRatio - clamped) < 0.01
+    ) {
+      return;
+    }
+    provider.awareness.setLocalStateField("user", {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      color: user.avatarColor || "#0f766e",
+      image: user.image ?? null,
+      lastTypedAt: prevUserField?.lastTypedAt ?? 0,
+      viewportTopRatio: clamped,
+    });
   }, []);
 
   const fallbackUserPresence = useMemo<PresenceDTO[]>(() => {
@@ -430,6 +476,7 @@ export function useRealtimeDocument({
     collaborators:
       collaborators.length > 0 ? collaborators : fallbackUserPresence,
     markTyping,
+    updateViewportRatio,
     resetRealtimeRoom,
   };
 }

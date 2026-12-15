@@ -5,12 +5,18 @@ import type {
   DocumentListSourceItem,
   Role,
 } from "@/domain/types";
+import type {
+  LinkAccess as PrismaLinkAccess,
+  Role as PrismaRole,
+} from "../../../../prisma/generated/client/client";
 import {
   mapCommentToDTO,
   type RawPrismaComment,
 } from "@/infrastructure/persistence/mappers/comment.mapper";
 import {
   mapShareToDTO,
+  toDomainLinkAccess,
+  toDomainShareRole,
   type RawPrismaShare,
 } from "@/infrastructure/persistence/mappers/share.mapper";
 import {
@@ -27,6 +33,8 @@ export interface RawPrismaDocument {
   title: string;
   content: string;
   pageSetupJson?: string | null;
+  linkAccess?: PrismaLinkAccess;
+  linkRole?: PrismaRole;
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;
@@ -60,6 +68,8 @@ export function mapDocumentToDTO(raw: RawPrismaDocument): DocumentDTO {
     title: raw.title,
     content: raw.content,
     pageSetup: parsePageSetupJson(raw.pageSetupJson),
+    linkAccess: toDomainLinkAccess(raw.linkAccess),
+    linkRole: raw.linkRole ? toDomainShareRole(raw.linkRole) : "VIEWER",
     ownerId: raw.ownerId,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,

@@ -7,8 +7,10 @@ import type { DocumentPageSetup } from "@/domain/page-setup";
 import type {
   DocumentDetailDTO,
   DocumentDTO,
+  LinkAccess,
   Role,
   ShareDTO,
+  ShareRole,
   UserDTO,
 } from "@/domain/types";
 import { validateDocumentTitle } from "@/features/editor/utils/editor-helpers";
@@ -170,6 +172,10 @@ export function useDocumentEditor(documentId: string) {
               ...prev,
               title: data.document.title,
               shares: data.document.shares,
+              linkAccess: data.document.linkAccess,
+              linkRole: data.document.linkRole,
+              owner: data.document.owner,
+              ownerId: data.document.ownerId,
               updatedAt: data.document.updatedAt,
             }
           : data.document
@@ -184,14 +190,34 @@ export function useDocumentEditor(documentId: string) {
     setDocument((prev) => (prev ? { ...prev, shares } : prev));
   }, []);
 
+  const handleLinkAccessChanged = useCallback(
+    (next: { linkAccess: LinkAccess; linkRole: ShareRole }) => {
+      setDocument((prev) =>
+        prev
+          ? { ...prev, linkAccess: next.linkAccess, linkRole: next.linkRole }
+          : prev
+      );
+    },
+    []
+  );
+
+  const handleOwnershipTransferred = useCallback((detail: DocumentDetailDTO) => {
+    setDocument(detail);
+    setEffectiveRole("EDITOR");
+    toast.info("Ownership transferred — you now have Editor access.");
+  }, []);
+
   const handleLiveRoleSync = useCallback(
     (nextRole: Role) => {
       setEffectiveRole((prevRole) => {
         if (!prevRole || prevRole === nextRole) return prevRole;
 
-        if (nextRole === VIEWER_ROLE) {
+    if (nextRole === VIEWER_ROLE) {
           setAccessRevokedNotice(true);
           toast.info("Your access was changed to view-only.");
+        } else if (nextRole === "COMMENTER") {
+          setAccessRevokedNotice(false);
+          toast.info("Your access is now Commenter (Suggesting mode).");
         } else {
           setAccessRevokedNotice(false);
           toast.success("You now have edit access.");
@@ -308,6 +334,8 @@ export function useDocumentEditor(documentId: string) {
     refreshDocumentSilently,
     handleAccessRevoked,
     handleSharesChanged,
+    handleLinkAccessChanged,
+    handleOwnershipTransferred,
     handleLiveRoleSync,
     handleAccessLost,
     applySavedDocument,

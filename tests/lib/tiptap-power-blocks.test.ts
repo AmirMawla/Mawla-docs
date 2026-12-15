@@ -42,3 +42,4 @@ describe("Mawlio power block Tiptap extensions", () => {
     expect(id).toMatch(/^bm-api-design-limits-[a-z0-9]{4}$/);
   });
 });
+

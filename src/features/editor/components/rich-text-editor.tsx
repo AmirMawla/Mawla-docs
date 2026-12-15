@@ -34,6 +34,7 @@ import {
   ResizableImageExtension,
 } from "@/lib/tiptap/extensions";
 import { MathBlock, MathInline } from "@/lib/tiptap/math-extension";
+import type { EditorMode } from "@/lib/tiptap/suggestion-extension";
 import { ToggleBlock } from "@/lib/tiptap/toggle-extension";
 import "@/styles/editor.css";
 
@@ -44,6 +45,7 @@ interface RichTextEditorProps {
   contentSyncKey: number;
   restoreEvent: { key: number; content: string } | null;
   canEdit: boolean;
+  editorMode?: EditorMode;
   spellCheck?: boolean;
   pageSetup?: DocumentPageSetup;
   currentUser: UserDTO | null;
@@ -183,6 +185,7 @@ function RichTextEditorInner({
   contentSyncKey,
   restoreEvent,
   canEdit,
+  editorMode = "editing",
   spellCheck = true,
   pageSetup = DEFAULT_PAGE_SETUP,
   currentUser,
@@ -346,10 +349,20 @@ function RichTextEditorInner({
 
   useEffect(() => {
     if (!editor) return;
-    if (editor.isEditable !== canEdit) {
-      editor.setEditable(canEdit);
+    const shouldBeEditable = editorMode !== "viewing" && canEdit;
+    if (editor.isEditable !== shouldBeEditable) {
+      editor.setEditable(shouldBeEditable);
     }
-  }, [editor, canEdit]);
+    editor.commands.setEditorMode(editorMode);
+  }, [editor, canEdit, editorMode]);
+
+  useEffect(() => {
+    if (!editor || !currentUser) return;
+    editor.commands.setSuggestingUser({
+      id: currentUser.id,
+      name: currentUser.name,
+    });
+  }, [editor, currentUser]);
 
   useEffect(() => {
     if (!editor) return;

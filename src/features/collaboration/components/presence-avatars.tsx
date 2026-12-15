@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -27,11 +28,15 @@ const MAX_VISIBLE_AVATARS = 4;
 interface PresenceAvatarsProps {
   collaborators: LivePresenceCollaborator[];
   currentUserId: string | null;
+  followingUserId?: string | null;
+  onFollowUser?: (userId: string | null) => void;
 }
 
 export function PresenceAvatars({
   collaborators,
   currentUserId,
+  followingUserId = null,
+  onFollowUser,
 }: PresenceAvatarsProps) {
   const ordered = useMemo(
     () => orderAndDeduplicatePresence(collaborators, currentUserId),
@@ -51,6 +56,9 @@ export function PresenceAvatars({
   const activeRemoteTypers = ordered.filter(
     (person) => person.id !== currentUserId && person.isTyping
   );
+  const followedPerson = followingUserId
+    ? ordered.find((p) => p.id === followingUserId) ?? null
+    : null;
 
   return (
     <div
@@ -60,19 +68,44 @@ export function PresenceAvatars({
       <div className="flex items-center -space-x-1.5">
         {visible.map((person) => {
           const isSelf = person.id === currentUserId;
+          const isFollowing = Boolean(
+            !isSelf && followingUserId && person.id === followingUserId
+          );
           const statusLabel = isSelf
             ? person.isTyping
               ? "You · Editing"
               : "You"
-            : person.isTyping
-              ? "Writing now"
-              : "Active now";
+            : isFollowing
+              ? "Following viewport · Click to stop"
+              : person.isTyping
+                ? "Writing now · Click to follow"
+                : "Active now · Click to follow";
 
           return (
             <Tooltip key={person.id}>
               <TooltipTrigger
                 render={
-                  <div className="relative animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none" />
+                  <button
+                    type="button"
+                    disabled={isSelf || !onFollowUser}
+                    onClick={() => {
+                      if (!isSelf && onFollowUser) {
+                        onFollowUser(isFollowing ? null : person.id);
+                      }
+                    }}
+                    aria-label={
+                      isSelf
+                        ? `${person.name} (you)`
+                        : isFollowing
+                          ? `Stop following ${person.name}`
+                          : `Follow ${person.name}`
+                    }
+                    className={cn(
+                      "relative rounded-full animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none focus:outline-none",
+                      !isSelf && onFollowUser && "cursor-pointer",
+                      isFollowing && "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                    )}
+                  />
                 }
               >
                 <UserAvatar
@@ -118,10 +151,11 @@ export function PresenceAvatars({
               +{overflowCount}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>
-                Active now ({ordered.length})
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>
+                  Active now ({ordered.length})
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
               {ordered.map((person) => {
                 const isSelf = person.id === currentUserId;
                 return (
@@ -157,12 +191,22 @@ export function PresenceAvatars({
                   </DropdownMenuItem>
                 );
               })}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
       </div>
 
-      {activeRemoteTypers.length > 0 ? (
+      {followedPerson ? (
+        <button
+          type="button"
+          onClick={() => onFollowUser?.(null)}
+          className="hidden items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/15 lg:inline-flex"
+        >
+          <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+          Following {followedPerson.name.split(" ")[0]} · Stop
+        </button>
+      ) : activeRemoteTypers.length > 0 ? (
         <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary lg:inline-flex">
           <span className="size-1.5 animate-pulse rounded-full bg-primary" />
           {activeRemoteTypers.length === 1

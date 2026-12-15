@@ -71,7 +71,17 @@ export class SanitizeHtmlContentSanitizer implements IContentSanitizer {
         h1: ["style"],
         h2: ["style"],
         h3: ["style"],
-        span: ["style", "data-math-inline", "data-latex", "data-comment-id", "class"],
+        span: [
+          "style",
+          "data-math-inline",
+          "data-latex",
+          "data-comment-id",
+          "data-suggestion-id",
+          "data-suggestion-type",
+          "data-suggestion-author",
+          "data-suggestion-author-id",
+          "class",
+        ],
         mark: ["data-color", "style"],
         code: ["class"],
         pre: ["class"],
@@ -183,6 +193,22 @@ export class SanitizeHtmlContentSanitizer implements IContentSanitizer {
             /^[a-zA-Z0-9_-]{3,64}$/.test(attribs["data-comment-id"].trim())
           ) {
             next["data-comment-id"] = attribs["data-comment-id"].trim();
+          }
+          if (
+            attribs["data-suggestion-id"] &&
+            /^[a-zA-Z0-9_-]{3,64}$/.test(attribs["data-suggestion-id"].trim())
+          ) {
+            next["data-suggestion-id"] = attribs["data-suggestion-id"].trim();
+            next["data-suggestion-type"] =
+              attribs["data-suggestion-type"] === "del" ? "del" : "ins";
+            if (attribs["data-suggestion-author"]) {
+              next["data-suggestion-author"] =
+                attribs["data-suggestion-author"].slice(0, 80);
+            }
+            if (attribs["data-suggestion-author-id"]) {
+              next["data-suggestion-author-id"] =
+                attribs["data-suggestion-author-id"].slice(0, 64);
+            }
           }
           const cls = filterSafeClass(attribs.class, ["mawlio-"]);
           if (cls) next.class = cls;

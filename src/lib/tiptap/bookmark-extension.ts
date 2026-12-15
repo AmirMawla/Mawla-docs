@@ -92,3 +92,4 @@ export const BookmarkNode = Node.create({
     };
   },
 });
+

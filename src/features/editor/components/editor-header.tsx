@@ -1,10 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Editor } from "@tiptap/react";
 import Link from "next/link";
 import { ChevronLeft, Loader2, Pencil, Save } from "lucide-react";
 import { toast } from "sonner";
-import type { PresenceDTO, Role, ShareDTO, UserDTO } from "@/domain/types";
+import type {
+  DocumentDetailDTO,
+  LinkAccess,
+  PresenceDTO,
+  Role,
+  ShareDTO,
+  ShareRole,
+  UserDTO,
+} from "@/domain/types";
+import type { EditorMode } from "@/lib/tiptap/suggestion-extension";
 import type { LivePresenceCollaborator } from "@/features/collaboration";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -26,15 +36,22 @@ import { validateDocumentTitle } from "@/features/editor/utils/editor-helpers";
 const OWNER_ROLE: Role = "OWNER";
 
 interface EditorHeaderProps {
+  editor: Editor | null;
   documentId: string;
   title: string;
   owner: UserDTO;
   shares: ShareDTO[];
+  linkAccess?: LinkAccess;
+  linkRole?: ShareRole;
   role: Role;
   canEdit: boolean;
+  editorMode: EditorMode;
+  onEditorModeChange: (mode: EditorMode) => void;
   saveStatus: SaveStatus;
   currentUserId: string | null;
   collaborators: (PresenceDTO | LivePresenceCollaborator)[];
+  followingUserId?: string | null;
+  onFollowUser?: (userId: string | null) => void;
   openCommentsCount: number;
   isCommentsOpen: boolean;
   onToggleComments: () => void;
@@ -45,21 +62,30 @@ interface EditorHeaderProps {
   onOpenHistory: () => void;
   getHtml: () => string;
   onSharesChanged: (shares: ShareDTO[]) => void;
+  onLinkAccessChanged?: (next: { linkAccess: LinkAccess; linkRole: ShareRole }) => void;
+  onOwnershipTransferred?: (detail: DocumentDetailDTO) => void;
   onSaveTitle: (title: string) => Promise<boolean>;
   onManualSave: () => Promise<void>;
   onRetrySave: () => Promise<void>;
 }
 
 export function EditorHeader({
+  editor,
   documentId,
   title,
   owner,
   shares,
+  linkAccess,
+  linkRole,
   role,
   canEdit,
+  editorMode,
+  onEditorModeChange,
   saveStatus,
   currentUserId,
   collaborators,
+  followingUserId,
+  onFollowUser,
   openCommentsCount,
   isCommentsOpen,
   onToggleComments,
@@ -70,6 +96,8 @@ export function EditorHeader({
   onOpenHistory,
   getHtml,
   onSharesChanged,
+  onLinkAccessChanged,
+  onOwnershipTransferred,
   onSaveTitle,
   onManualSave,
   onRetrySave,
@@ -229,13 +257,20 @@ export function EditorHeader({
             )}
 
             <EditorHeaderActions
+              editor={editor}
               documentId={documentId}
               documentTitle={title}
               effectiveRole={role}
+              editorMode={editorMode}
+              onEditorModeChange={onEditorModeChange}
               owner={owner}
               shares={shares}
+              linkAccess={linkAccess}
+              linkRole={linkRole}
               currentUserId={currentUserId}
               collaborators={collaborators}
+              followingUserId={followingUserId}
+              onFollowUser={onFollowUser}
               openCommentsCount={openCommentsCount}
               isCommentsOpen={isCommentsOpen}
               onToggleComments={onToggleComments}
@@ -246,6 +281,8 @@ export function EditorHeader({
               onOpenHistory={onOpenHistory}
               getHtml={getHtml}
               onSharesChanged={onSharesChanged}
+              onLinkAccessChanged={onLinkAccessChanged}
+              onOwnershipTransferred={onOwnershipTransferred}
             />
           </div>
 

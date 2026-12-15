@@ -11,7 +11,13 @@ datasource db {
 enum Role {
   OWNER
   EDITOR
+  COMMENTER
   VIEWER
+}
+
+enum LinkAccess {
+  RESTRICTED
+  ANYONE_WITH_LINK
 }
 
 model User {
@@ -99,7 +105,9 @@ model Document {
   id            String   @id @default(cuid())
   title         String   @default("Untitled Document")
   content       String   @db.Text
-  pageSetupJson String?  @db.Text
+  pageSetupJson String?    @db.Text
+  linkAccess    LinkAccess @default(RESTRICTED)
+  linkRole      Role       @default(VIEWER)
   ownerId       String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

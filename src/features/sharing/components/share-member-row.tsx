@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Crown, Trash2 } from "lucide-react";
 import type { Role, ShareDTO, ShareRole, UserDTO } from "@/domain/types";
 import { RoleBadge } from "@/components/shared/role-badge";
 import { UserAvatar } from "@/components/shared/user-avatar";
@@ -49,6 +49,7 @@ interface SharedMemberRowProps {
   isBusy: boolean;
   onChangeRole: (share: ShareDTO, nextRole: ShareRole) => void;
   onRevoke: (share: ShareDTO) => void;
+  onTransferOwnership?: (share: ShareDTO) => void;
 }
 
 export function SharedMemberRow({
@@ -57,6 +58,7 @@ export function SharedMemberRow({
   isBusy,
   onChangeRole,
   onRevoke,
+  onTransferOwnership,
 }: SharedMemberRowProps) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted/40">
@@ -89,15 +91,37 @@ export function SharedMemberRow({
             <SelectTrigger
               size="sm"
               aria-label={`Change role for ${share.user.name}`}
-              className="h-7 w-24 text-xs"
+              className="h-7 w-28 text-xs"
             >
               <SelectValue>{SHARE_ROLE_LABELS[share.role]}</SelectValue>
             </SelectTrigger>
             <SelectContent align="end">
               <SelectItem value="VIEWER">Viewer</SelectItem>
+              <SelectItem value="COMMENTER">Commenter</SelectItem>
               <SelectItem value="EDITOR">Editor</SelectItem>
             </SelectContent>
           </Select>
+
+          {onTransferOwnership && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={isBusy}
+                    aria-label={`Transfer ownership to ${share.user.name}`}
+                    onClick={() => onTransferOwnership(share)}
+                    className="size-7 text-muted-foreground hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400"
+                  />
+                }
+              >
+                <Crown className="size-3.5" />
+              </TooltipTrigger>
+              <TooltipContent>Make owner</TooltipContent>
+            </Tooltip>
+          )}
 
           <Tooltip>
             <TooltipTrigger

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Editor } from "@tiptap/react";
 import {
   FileDown,
   FileText,
@@ -11,8 +12,18 @@ import {
   Settings2,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { PresenceDTO, Role, ShareDTO, UserDTO } from "@/domain/types";
+import type {
+  DocumentDetailDTO,
+  LinkAccess,
+  PresenceDTO,
+  Role,
+  ShareDTO,
+  ShareRole,
+  UserDTO,
+} from "@/domain/types";
 import type { LivePresenceCollaborator } from "@/features/collaboration";
+import { ModeAndSuggestionsBar } from "@/features/editor/components/suggestions-popover";
+import type { EditorMode } from "@/lib/tiptap/suggestion-extension";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,13 +48,20 @@ import { ShareControl } from "@/features/sharing";
 import { cn } from "@/lib/utils";
 
 interface EditorHeaderActionsProps {
+  editor: Editor | null;
   documentId: string;
   documentTitle: string;
   effectiveRole: Role;
+  editorMode: EditorMode;
+  onEditorModeChange: (mode: EditorMode) => void;
   owner: UserDTO;
   shares: ShareDTO[];
+  linkAccess?: LinkAccess;
+  linkRole?: ShareRole;
   currentUserId: string | null;
   collaborators: (PresenceDTO | LivePresenceCollaborator)[];
+  followingUserId?: string | null;
+  onFollowUser?: (userId: string | null) => void;
   openCommentsCount: number;
   isCommentsOpen: boolean;
   onToggleComments: () => void;
@@ -54,6 +72,8 @@ interface EditorHeaderActionsProps {
   onOpenHistory: () => void;
   getHtml: () => string;
   onSharesChanged: (shares: ShareDTO[]) => void;
+  onLinkAccessChanged?: (next: { linkAccess: LinkAccess; linkRole: ShareRole }) => void;
+  onOwnershipTransferred?: (detail: DocumentDetailDTO) => void;
 }
 
 /**
@@ -62,13 +82,20 @@ interface EditorHeaderActionsProps {
  * Below 768px, Comments, History, and Export collapse into a "..." overflow menu.
  */
 export function EditorHeaderActions({
+  editor,
   documentId,
   documentTitle,
   effectiveRole,
+  editorMode,
+  onEditorModeChange,
   owner,
   shares,
+  linkAccess,
+  linkRole,
   currentUserId,
   collaborators,
+  followingUserId,
+  onFollowUser,
   openCommentsCount,
   isCommentsOpen,
   onToggleComments,
@@ -79,12 +106,23 @@ export function EditorHeaderActions({
   onOpenHistory,
   getHtml,
   onSharesChanged,
+  onLinkAccessChanged,
+  onOwnershipTransferred,
 }: EditorHeaderActionsProps) {
   return (
     <div className="flex items-center gap-1 sm:gap-1.5">
       <PresenceAvatars
         collaborators={collaborators}
         currentUserId={currentUserId}
+        followingUserId={followingUserId}
+        onFollowUser={onFollowUser}
+      />
+
+      <ModeAndSuggestionsBar
+        editor={editor}
+        effectiveRole={effectiveRole}
+        mode={editorMode}
+        onModeChange={onEditorModeChange}
       />
 
       <div className="hidden items-center gap-1 md:flex">
@@ -260,7 +298,11 @@ export function EditorHeaderActions({
         effectiveRole={effectiveRole}
         owner={owner}
         initialShares={shares}
+        linkAccess={linkAccess}
+        linkRole={linkRole}
         onSharesChanged={onSharesChanged}
+        onLinkAccessChanged={onLinkAccessChanged}
+        onOwnershipTransferred={onOwnershipTransferred}
       />
     </div>
   );

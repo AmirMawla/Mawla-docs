@@ -1,4 +1,4 @@
-import { Eye, Pencil, ShieldCheck } from "lucide-react";
+import { Eye, MessageSquareText, Pencil, ShieldCheck } from "lucide-react";
 import type { Role } from "@/domain/types";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,12 @@ const ROLE_CONFIG: Record<
     icon: Pencil,
     className:
       "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300",
+  },
+  COMMENTER: {
+    label: "Commenter",
+    icon: MessageSquareText,
+    className:
+      "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300",
   },
   VIEWER: {
     label: "Viewer",

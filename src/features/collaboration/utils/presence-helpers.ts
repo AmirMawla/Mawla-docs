@@ -2,6 +2,7 @@ import type { PresenceDTO } from "@/domain/types";
 
 export interface LivePresenceCollaborator extends PresenceDTO {
   isTyping?: boolean;
+  viewportTopRatio?: number | null;
 }
 
 export function orderAndDeduplicatePresence(
@@ -13,8 +14,13 @@ export function orderAndDeduplicatePresence(
     const existing = deduped.get(person.id);
     if (!existing) {
       deduped.set(person.id, person);
-    } else if (person.isTyping && !existing.isTyping) {
-      deduped.set(person.id, { ...existing, isTyping: true });
+    } else {
+      deduped.set(person.id, {
+        ...existing,
+        isTyping: Boolean(existing.isTyping || person.isTyping),
+        viewportTopRatio:
+          person.viewportTopRatio ?? existing.viewportTopRatio ?? null,
+      });
     }
   }
 

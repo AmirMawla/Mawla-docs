@@ -1,7 +1,8 @@
 import type { DocumentPageSetup } from "@/domain/page-setup";
 
-export type Role = "OWNER" | "EDITOR" | "VIEWER";
-export type ShareRole = "EDITOR" | "VIEWER";
+export type Role = "OWNER" | "EDITOR" | "COMMENTER" | "VIEWER";
+export type ShareRole = "EDITOR" | "COMMENTER" | "VIEWER";
+export type LinkAccess = "RESTRICTED" | "ANYONE_WITH_LINK";
 
 export interface UserDTO {
   id: string;
@@ -51,6 +52,8 @@ export interface DocumentDTO {
   title: string;
   content: string;
   pageSetup?: DocumentPageSetup;
+  linkAccess?: LinkAccess;
+  linkRole?: ShareRole;
   ownerId: string;
   createdAt: Date;
   updatedAt: Date;

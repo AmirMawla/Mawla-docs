@@ -1,5 +1,28 @@
 import { ForbiddenError } from "@/domain/errors/app.errors";
-import type { Role } from "@/domain/types";
+import type { LinkAccess, Role, ShareRole } from "@/domain/types";
+
+const ROLE_WEIGHT: Record<Role, number> = {
+  VIEWER: 1,
+  COMMENTER: 2,
+  EDITOR: 3,
+  OWNER: 4,
+};
+
+export function resolveHighestRole(
+  memberRole: Role | null,
+  linkAccess: LinkAccess,
+  linkRole: ShareRole
+): Role | null {
+  if (linkAccess !== "ANYONE_WITH_LINK") {
+    return memberRole;
+  }
+  if (!memberRole) {
+    return linkRole;
+  }
+  return ROLE_WEIGHT[memberRole] >= ROLE_WEIGHT[linkRole]
+    ? memberRole
+    : linkRole;
+}
 
 export function canView(role: Role | null): boolean {
   return role !== null;
@@ -7,6 +30,12 @@ export function canView(role: Role | null): boolean {
 
 export function canEdit(role: Role | null): role is "OWNER" | "EDITOR" {
   return role === "OWNER" || role === "EDITOR";
+}
+
+export function canSuggest(
+  role: Role | null
+): role is "OWNER" | "EDITOR" | "COMMENTER" {
+  return role === "OWNER" || role === "EDITOR" || role === "COMMENTER";
 }
 
 export function canDelete(role: Role | null): role is "OWNER" {
@@ -32,7 +61,16 @@ export function assertCanEdit(
 ): asserts role is "OWNER" | "EDITOR" {
   assertCanView(role);
   if (!canEdit(role)) {
-    throw new ForbiddenError("Viewers cannot edit this document");
+    throw new ForbiddenError("Viewers and commenters cannot edit directly");
+  }
+}
+
+export function assertCanSuggest(
+  role: Role | null
+): asserts role is "OWNER" | "EDITOR" | "COMMENTER" {
+  assertCanView(role);
+  if (!canSuggest(role)) {
+    throw new ForbiddenError("Viewers cannot suggest edits");
   }
 }
 

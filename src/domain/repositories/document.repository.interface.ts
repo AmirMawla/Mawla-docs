@@ -2,7 +2,9 @@ import type {
   DocumentDetailDTO,
   DocumentDTO,
   DocumentListSourceItem,
+  LinkAccess,
   Role,
+  ShareRole,
 } from "@/domain/types";
 
 export interface IDocumentRepository {
@@ -24,5 +26,14 @@ export interface IDocumentRepository {
     id: string,
     data: { title?: string; content?: string; pageSetupJson?: string | null }
   ): Promise<DocumentDTO>;
+  updateLinkAccess(
+    id: string,
+    input: { linkAccess: LinkAccess; linkRole: ShareRole }
+  ): Promise<DocumentDTO>;
+  transferOwnership(input: {
+    documentId: string;
+    currentOwnerId: string;
+    newOwnerId: string;
+  }): Promise<DocumentDetailDTO>;
   delete(id: string): Promise<void>;
 }

@@ -99,4 +99,41 @@ describe("ShareService", () => {
       })
     ).rejects.toThrow(NotFoundError);
   });
+
+  it("supports COMMENTER sharing, link access elevation, and ownership transfer", async () => {
+    const { documentService, shareService, documentRepo } = buildServices();
+    const doc = await documentService.create({
+      userId: TEST_USERS.amir.id,
+      title: "Architecture Spec",
+    });
+
+    const shares = await shareService.grantOrUpdateShare({
+      documentId: doc.id,
+      ownerId: TEST_USERS.amir.id,
+      email: TEST_USERS.sara.email,
+      role: "COMMENTER",
+    });
+    expect(shares[0].role).toBe("COMMENTER");
+
+    await shareService.updateLinkAccess({
+      documentId: doc.id,
+      ownerId: TEST_USERS.amir.id,
+      linkAccess: "ANYONE_WITH_LINK",
+      linkRole: "VIEWER",
+    });
+
+    // Non-member Omar receives VIEWER via link, Sara keeps higher COMMENTER
+    expect((await documentRepo.getUserRole(doc.id, TEST_USERS.omar.id)).role).toBe("VIEWER");
+    expect((await documentRepo.getUserRole(doc.id, TEST_USERS.sara.id)).role).toBe("COMMENTER");
+
+    // Transfer ownership to Sara -> Amir becomes EDITOR, Sara is OWNER
+    const transferred = await shareService.transferOwnership({
+      documentId: doc.id,
+      ownerId: TEST_USERS.amir.id,
+      targetUserId: TEST_USERS.sara.id,
+    });
+    expect(transferred.ownerId).toBe(TEST_USERS.sara.id);
+    expect((await documentRepo.getUserRole(doc.id, TEST_USERS.sara.id)).role).toBe("OWNER");
+    expect((await documentRepo.getUserRole(doc.id, TEST_USERS.amir.id)).role).toBe("EDITOR");
+  });
 });

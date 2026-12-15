@@ -82,5 +82,6 @@ export function resolveInviteCandidate(params: {
 
 export const SHARE_ROLE_LABELS: Record<ShareRole, string> = {
   EDITOR: "Editor",
+  COMMENTER: "Commenter",
   VIEWER: "Viewer",
 };

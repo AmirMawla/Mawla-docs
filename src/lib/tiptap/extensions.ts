@@ -30,6 +30,7 @@ import { mawlioLowlight } from "@/lib/tiptap/lowlight-instance";
 import { MathBlock, MathInline } from "@/lib/tiptap/math-extension";
 import { PaginationExtension } from "@/lib/tiptap/pagination-extension";
 import { SearchReplaceExtension } from "@/lib/tiptap/search-replace-extension";
+import { SuggestingExtension } from "@/lib/tiptap/suggestion-extension";
 import { ToggleBlock } from "@/lib/tiptap/toggle-extension";
 
 export type DocumentImageAlign = "left" | "center" | "right";
@@ -288,6 +289,7 @@ export function createEditorExtensions(
       onPageCountChange: options.onPageCountChange,
     }),
     SearchReplaceExtension,
+    SuggestingExtension,
   ];
 
   if (collab) {

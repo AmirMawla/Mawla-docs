@@ -117,3 +117,4 @@ export const CommentHighlight = Mark.create<CommentHighlightOptions>({
     };
   },
 });
+
