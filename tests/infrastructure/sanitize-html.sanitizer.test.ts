@@ -62,4 +62,23 @@ describe("SanitizeHtmlContentSanitizer", () => {
     expect(cleaned).not.toContain("onclick");
     expect(cleaned).not.toContain("bad id!");
   });
+
+  it("preserves safe table styling attributes while dropping unsafe values", () => {
+    const html = [
+      '<table class="mawlio-table" data-table-width="75%" data-table-align="center" data-table-borders="horizontal" data-table-density="compact" data-table-striped="true">',
+      '<tbody><tr><th data-bg="#ccfbf1" data-valign="middle">Header</th><td data-valign="bottom">Cell</td></tr></tbody></table>',
+      '<table data-table-width="expression(1)" data-table-align="floating"><td data-valign="evil">X</td></table>',
+    ].join("");
+    const cleaned = sanitizer.sanitize(html);
+    expect(cleaned).toContain('data-table-width="75%"');
+    expect(cleaned).toContain('data-table-align="center"');
+    expect(cleaned).toContain('data-table-borders="horizontal"');
+    expect(cleaned).toContain('data-table-density="compact"');
+    expect(cleaned).toContain('data-table-striped="true"');
+    expect(cleaned).toContain('data-valign="middle"');
+    expect(cleaned).toContain('data-valign="bottom"');
+    expect(cleaned).not.toContain("expression(1)");
+    expect(cleaned).not.toContain("floating");
+    expect(cleaned).not.toContain("evil");
+  });
 });

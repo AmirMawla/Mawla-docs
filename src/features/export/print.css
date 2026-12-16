@@ -26,6 +26,8 @@
 
   .print-main-area {
     display: block !important;
+    height: auto !important;
+    overflow: visible !important;
     padding: 0 !important;
     margin: 0 !important;
     background: #ffffff !important;

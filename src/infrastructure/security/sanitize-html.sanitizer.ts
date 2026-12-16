@@ -43,6 +43,10 @@ const ALLOWED_TIPTAP_TAGS = [
 
 const ALLOWED_IMAGE_ALIGNS = new Set(["left", "center", "right"]);
 const ALLOWED_CALLOUT_VARIANTS = new Set(["info", "tip", "warning", "danger"]);
+const ALLOWED_TABLE_ALIGNS = new Set(["left", "center", "right"]);
+const ALLOWED_TABLE_BORDERS = new Set(["all", "horizontal", "minimal"]);
+const ALLOWED_TABLE_DENSITY = new Set(["compact", "normal", "relaxed"]);
+const ALLOWED_CELL_VALIGNS = new Set(["top", "middle", "bottom"]);
 const SAFE_WIDTH_PATTERN = /^\d{1,4}(?:%|px)$/;
 const SAFE_COLOR_PATTERN =
   /^(#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/;
@@ -88,10 +92,18 @@ export class SanitizeHtmlContentSanitizer implements IContentSanitizer {
         aside: ["data-callout", "class"],
         div: ["data-callout", "data-toggle", "data-summary", "data-open", "data-math-block", "data-latex", "class"],
         details: ["open", "data-toggle", "data-summary", "class"],
-        table: ["class", "style"],
+        table: [
+          "class",
+          "style",
+          "data-table-width",
+          "data-table-align",
+          "data-table-borders",
+          "data-table-density",
+          "data-table-striped",
+        ],
         col: ["style", "width"],
-        th: ["colspan", "rowspan", "colwidth", "data-bg", "style"],
-        td: ["colspan", "rowspan", "colwidth", "data-bg", "style"],
+        th: ["colspan", "rowspan", "colwidth", "data-bg", "data-valign", "style"],
+        td: ["colspan", "rowspan", "colwidth", "data-bg", "data-valign", "style"],
         ul: ["data-type", "class"],
         li: ["data-type", "data-checked"],
         input: ["type", "checked"],
@@ -254,15 +266,59 @@ export class SanitizeHtmlContentSanitizer implements IContentSanitizer {
           if (cls) next.class = cls;
           return { tagName, attribs: next };
         },
+        table: (tagName, attribs) => {
+          const next: Record<string, string> = {};
+          const cls = filterSafeClass(attribs.class, ["mawlio-"]);
+          if (cls) next.class = cls;
+          if (
+            attribs["data-table-width"] &&
+            SAFE_WIDTH_PATTERN.test(attribs["data-table-width"].trim())
+          ) {
+            const w = attribs["data-table-width"].trim();
+            next["data-table-width"] = w;
+            next.style = `width: ${w};`;
+          }
+          if (
+            attribs["data-table-align"] &&
+            ALLOWED_TABLE_ALIGNS.has(attribs["data-table-align"].trim())
+          ) {
+            next["data-table-align"] = attribs["data-table-align"].trim();
+          }
+          if (
+            attribs["data-table-borders"] &&
+            ALLOWED_TABLE_BORDERS.has(attribs["data-table-borders"].trim())
+          ) {
+            next["data-table-borders"] = attribs["data-table-borders"].trim();
+          }
+          if (
+            attribs["data-table-density"] &&
+            ALLOWED_TABLE_DENSITY.has(attribs["data-table-density"].trim())
+          ) {
+            next["data-table-density"] = attribs["data-table-density"].trim();
+          }
+          if (attribs["data-table-striped"] === "true") {
+            next["data-table-striped"] = "true";
+          }
+          return { tagName, attribs: next };
+        },
         th: (tagName, attribs) => {
           const next: Record<string, string> = {};
           if (attribs.colspan && /^\d+$/.test(attribs.colspan)) next.colspan = attribs.colspan;
           if (attribs.rowspan && /^\d+$/.test(attribs.rowspan)) next.rowspan = attribs.rowspan;
           if (attribs.colwidth) next.colwidth = attribs.colwidth;
+          const styles: string[] = [];
           if (attribs["data-bg"] && SAFE_COLOR_PATTERN.test(attribs["data-bg"].trim())) {
             next["data-bg"] = attribs["data-bg"].trim();
-            next.style = `background-color: ${next["data-bg"]};`;
+            styles.push(`background-color: ${next["data-bg"]}`);
           }
+          if (
+            attribs["data-valign"] &&
+            ALLOWED_CELL_VALIGNS.has(attribs["data-valign"].trim())
+          ) {
+            next["data-valign"] = attribs["data-valign"].trim();
+            styles.push(`vertical-align: ${next["data-valign"]}`);
+          }
+          if (styles.length > 0) next.style = `${styles.join("; ")};`;
           return { tagName, attribs: next };
         },
         td: (tagName, attribs) => {
@@ -270,10 +326,19 @@ export class SanitizeHtmlContentSanitizer implements IContentSanitizer {
           if (attribs.colspan && /^\d+$/.test(attribs.colspan)) next.colspan = attribs.colspan;
           if (attribs.rowspan && /^\d+$/.test(attribs.rowspan)) next.rowspan = attribs.rowspan;
           if (attribs.colwidth) next.colwidth = attribs.colwidth;
+          const styles: string[] = [];
           if (attribs["data-bg"] && SAFE_COLOR_PATTERN.test(attribs["data-bg"].trim())) {
             next["data-bg"] = attribs["data-bg"].trim();
-            next.style = `background-color: ${next["data-bg"]};`;
+            styles.push(`background-color: ${next["data-bg"]}`);
           }
+          if (
+            attribs["data-valign"] &&
+            ALLOWED_CELL_VALIGNS.has(attribs["data-valign"].trim())
+          ) {
+            next["data-valign"] = attribs["data-valign"].trim();
+            styles.push(`vertical-align: ${next["data-valign"]}`);
+          }
+          if (styles.length > 0) next.style = `${styles.join("; ")};`;
           return { tagName, attribs: next };
         },
         input: (tagName, attribs) => {

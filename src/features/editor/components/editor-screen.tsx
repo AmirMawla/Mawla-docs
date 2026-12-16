@@ -48,7 +48,9 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
   const [spellCheck, setSpellCheck] = useState(true);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
-  const [isOutlineOpen, setIsOutlineOpen] = useState(true);
+  const [isOutlineOpen, setIsOutlineOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true
+  );
   const [isFindOpen, setIsFindOpen] = useState(false);
   const [isPageSetupOpen, setIsPageSetupOpen] = useState(false);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
@@ -382,7 +384,7 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--doc-canvas)]">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--doc-canvas)] print:h-auto print:overflow-visible">
       <EditorHeader
         editor={editor}
         documentId={document.id}
@@ -435,16 +437,17 @@ export function EditorScreen({ documentId }: EditorScreenProps) {
         onClose={() => setIsFindOpen(false)}
       />
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 overflow-hidden print:block print:overflow-visible">
         <DocumentOutline
           editor={editor}
           open={isOutlineOpen}
+          scrollContainerRef={mainRef}
           onClose={() => setIsOutlineOpen(false)}
         />
 
         <main
           ref={mainRef}
-          className="print-main-area min-w-0 flex-1 overflow-x-auto px-4 py-6 sm:px-8 sm:py-10"
+          className="print-main-area min-w-0 flex-1 overflow-x-auto overflow-y-auto px-3 py-5 sm:px-8 sm:py-10"
         >
           <RichTextEditor
             documentId={document.id}

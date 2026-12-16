@@ -37,6 +37,91 @@ export type DocumentImageAlign = "left" | "center" | "right";
 
 const SAFE_COLOR_PATTERN =
   /^(#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/;
+const SAFE_TABLE_WIDTH_PATTERN = /^\d{1,4}(?:%|px)$/;
+const ALLOWED_TABLE_ALIGNS = new Set(["left", "center", "right"]);
+const ALLOWED_TABLE_BORDERS = new Set(["all", "horizontal", "minimal"]);
+const ALLOWED_TABLE_DENSITY = new Set(["compact", "normal", "relaxed"]);
+const ALLOWED_CELL_VALIGNS = new Set(["top", "middle", "bottom"]);
+
+export const ConfiguredTable = Table.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      tableWidth: {
+        default: "100%",
+        parseHTML: (element) => {
+          const raw = element.getAttribute("data-table-width");
+          return raw && SAFE_TABLE_WIDTH_PATTERN.test(raw.trim())
+            ? raw.trim()
+            : "100%";
+        },
+        renderHTML: (attributes) => {
+          const w =
+            typeof attributes.tableWidth === "string" &&
+            SAFE_TABLE_WIDTH_PATTERN.test(attributes.tableWidth.trim())
+              ? attributes.tableWidth.trim()
+              : "100%";
+          return {
+            "data-table-width": w,
+            style: `width: ${w};`,
+          };
+        },
+      },
+      tableAlign: {
+        default: "left",
+        parseHTML: (element) => {
+          const raw = element.getAttribute("data-table-align");
+          return raw && ALLOWED_TABLE_ALIGNS.has(raw) ? raw : "left";
+        },
+        renderHTML: (attributes) => {
+          const align =
+            typeof attributes.tableAlign === "string" &&
+            ALLOWED_TABLE_ALIGNS.has(attributes.tableAlign)
+              ? attributes.tableAlign
+              : "left";
+          return { "data-table-align": align };
+        },
+      },
+      borderStyle: {
+        default: "all",
+        parseHTML: (element) => {
+          const raw = element.getAttribute("data-table-borders");
+          return raw && ALLOWED_TABLE_BORDERS.has(raw) ? raw : "all";
+        },
+        renderHTML: (attributes) => {
+          const borderStyle =
+            typeof attributes.borderStyle === "string" &&
+            ALLOWED_TABLE_BORDERS.has(attributes.borderStyle)
+              ? attributes.borderStyle
+              : "all";
+          return { "data-table-borders": borderStyle };
+        },
+      },
+      density: {
+        default: "normal",
+        parseHTML: (element) => {
+          const raw = element.getAttribute("data-table-density");
+          return raw && ALLOWED_TABLE_DENSITY.has(raw) ? raw : "normal";
+        },
+        renderHTML: (attributes) => {
+          const density =
+            typeof attributes.density === "string" &&
+            ALLOWED_TABLE_DENSITY.has(attributes.density)
+              ? attributes.density
+              : "normal";
+          return { "data-table-density": density };
+        },
+      },
+      striped: {
+        default: false,
+        parseHTML: (element) =>
+          element.getAttribute("data-table-striped") === "true",
+        renderHTML: (attributes) =>
+          attributes.striped ? { "data-table-striped": "true" } : {},
+      },
+    };
+  },
+});
 
 function addCellBackgroundAttribute<T extends typeof TableCell | typeof TableHeader>(
   BaseNode: T
@@ -65,6 +150,28 @@ function addCellBackgroundAttribute<T extends typeof TableCell | typeof TableHea
             return {
               "data-bg": bg,
               style: `background-color: ${bg};`,
+            };
+          },
+        },
+        verticalAlign: {
+          default: "top",
+          parseHTML: (element) => {
+            const va =
+              element.getAttribute("data-valign") ||
+              element.style.verticalAlign ||
+              "top";
+            return ALLOWED_CELL_VALIGNS.has(va.trim()) ? va.trim() : "top";
+          },
+          renderHTML: (attributes) => {
+            const va =
+              typeof attributes.verticalAlign === "string" &&
+              ALLOWED_CELL_VALIGNS.has(attributes.verticalAlign)
+                ? attributes.verticalAlign
+                : "top";
+            if (va === "top") return {};
+            return {
+              "data-valign": va,
+              style: `vertical-align: ${va};`,
             };
           },
         },
@@ -240,8 +347,10 @@ export function createEditorExtensions(
     mathInlineExtension,
     BookmarkNode,
     FootnoteNode,
-    Table.configure({
+    ConfiguredTable.configure({
       resizable: true,
+      cellMinWidth: 60,
+      allowTableNodeSelection: true,
       HTMLAttributes: {
         class: "mawlio-table",
       },

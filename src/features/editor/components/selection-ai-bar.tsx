@@ -5,13 +5,23 @@ import type { Editor } from "@tiptap/react";
 import {
   Bold,
   Check,
+  CheckSquare,
   Code,
+  Expand,
+  FileText,
   Highlighter,
   Italic,
+  Languages,
+  ListChecks,
   Loader2,
   MessageSquarePlus,
+  Minimize2,
   RefreshCw,
+  Send,
   Sparkles,
+  SpellCheck,
+  Table2,
+  Wand2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +35,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import {
   aiApi,
   type AiAssistClientRequest,
@@ -56,6 +67,23 @@ interface AiPreviewState {
   position: { top: number; left: number };
 }
 
+const TONE_CHOICES = [
+  { label: "Executive", value: "executive" },
+  { label: "Concise", value: "concise" },
+  { label: "Friendly", value: "friendly" },
+  { label: "Technical", value: "technical" },
+] as const;
+
+const TRANSLATE_LANGUAGES = [
+  "Arabic",
+  "English",
+  "Spanish",
+  "French",
+  "German",
+  "Portuguese",
+  "Japanese",
+] as const;
+
 export function SelectionAiBar({
   editor,
   canEdit,
@@ -65,6 +93,7 @@ export function SelectionAiBar({
     null
   );
   const [aiMenuOpen, setAiMenuOpen] = useState(false);
+  const [customPrompt, setCustomPrompt] = useState("");
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [preview, setPreview] = useState<AiPreviewState | null>(null);
   const aiMenuOpenRef = useRef(aiMenuOpen);
@@ -98,7 +127,7 @@ export function SelectionAiBar({
           from,
           to,
           text,
-          top: Math.max(64, start.top - 48),
+          top: Math.max(114, start.top - 48),
           left: Math.max(16, Math.min(window.innerWidth - 360, centerX - 150)),
         });
       } catch {
@@ -127,8 +156,8 @@ export function SelectionAiBar({
       overridePosition ??
       (selectionBox
         ? {
-            top: Math.min(window.innerHeight - 280, selectionBox.top + 42),
-            left: selectionBox.left,
+            top: Math.max(114, Math.min(window.innerHeight - 320, selectionBox.top + 42)),
+            left: Math.max(16, Math.min(window.innerWidth - 440, selectionBox.left)),
           }
         : null);
 
@@ -142,6 +171,7 @@ export function SelectionAiBar({
       };
       const res = await aiApi.assist(request);
       setAiMenuOpen(false);
+      setCustomPrompt("");
       setPreview({
         request,
         range: targetRange,
@@ -189,7 +219,7 @@ export function SelectionAiBar({
         role="dialog"
         aria-label="Mawlio AI diff preview"
         style={{ top: preview.position.top, left: preview.position.left }}
-        className="fixed z-50 w-[min(92vw,420px)] rounded-xl border border-primary/40 bg-popover p-3.5 shadow-2xl"
+        className="fixed z-50 w-[min(92vw,430px)] rounded-xl border border-primary/40 bg-popover p-3.5 shadow-2xl"
       >
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
@@ -212,7 +242,7 @@ export function SelectionAiBar({
           <div className="max-h-20 overflow-y-auto rounded-lg border border-rose-500/20 bg-rose-500/8 px-2.5 py-1.5 text-muted-foreground line-through">
             {preview.originalText}
           </div>
-          <div className="max-h-40 overflow-y-auto rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-2.5 py-2 text-foreground">
+          <div className="max-h-48 overflow-y-auto rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-2.5 py-2 text-foreground">
             {preview.isHtml ? (
               <div
                 className="prose prose-sm dark:prose-invert max-w-none text-xs"
@@ -285,7 +315,11 @@ export function SelectionAiBar({
       role="toolbar"
       aria-label="Selection formatting and AI toolbar"
       style={{ top: selectionBox.top, left: selectionBox.left }}
-      onMouseDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => {
+        if ((e.target as HTMLElement | null)?.tagName !== "INPUT") {
+          e.preventDefault();
+        }
+      }}
       className="fixed z-40 flex items-center gap-0.5 rounded-xl border border-border bg-popover/95 p-1 shadow-lg backdrop-blur-xs"
     >
       <Button
@@ -366,72 +400,170 @@ export function SelectionAiBar({
           )}
           Ask AI
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-52">
+        <DropdownMenuContent
+          align="start"
+          className="w-72 p-2"
+          onKeyDown={(e) => {
+            if ((e.target as HTMLElement | null)?.tagName === "INPUT") {
+              e.stopPropagation();
+            }
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!customPrompt.trim() || loadingAction !== null) return;
+              void runAiAction("custom", {
+                action: "custom",
+                prompt: customPrompt.trim(),
+              });
+            }}
+            className="mb-2 flex items-center gap-1.5"
+          >
+            <Input
+              value={customPrompt}
+              onChange={(e) => setCustomPrompt(e.target.value)}
+              onKeyDown={(e) => e.stopPropagation()}
+              placeholder="Ask AI anything on selection..."
+              aria-label="Custom AI instruction"
+              disabled={loadingAction !== null}
+              className="h-7 flex-1 text-xs"
+            />
+            <Button
+              type="submit"
+              size="icon-xs"
+              disabled={loadingAction !== null || !customPrompt.trim()}
+              aria-label="Run custom AI prompt"
+              className="size-7 shrink-0"
+            >
+              {loadingAction === "custom" ? (
+                <Loader2 className="size-3 animate-spin" />
+              ) : (
+                <Send className="size-3" />
+              )}
+            </Button>
+          </form>
+
           <DropdownMenuGroup>
-            <DropdownMenuLabel className="text-[11px]">
-              Edit with Mawlio AI
+            <DropdownMenuLabel className="px-2 py-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+              Edit &amp; Improve
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => void runAiAction("rewrite", { action: "rewrite" })}
-              className="cursor-pointer text-xs"
+              className="cursor-pointer gap-2 text-xs"
             >
+              <Wand2 className="size-3.5 text-primary" />
               Improve &amp; polish writing
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => void runAiAction("grammar", { action: "grammar" })}
-              className="cursor-pointer text-xs"
+              className="cursor-pointer gap-2 text-xs"
             >
+              <SpellCheck className="size-3.5 text-primary" />
               Fix spelling &amp; grammar
             </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => void runAiAction("shorten", { action: "shorten" })}
+              className="cursor-pointer gap-2 text-xs"
+            >
+              <Minimize2 className="size-3.5 text-primary" />
+              Make shorter
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => void runAiAction("expand", { action: "expand" })}
+              className="cursor-pointer gap-2 text-xs"
+            >
+              <Expand className="size-3.5 text-primary" />
+              Expand with detail
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+
+          <DropdownMenuSeparator className="my-1.5" />
+
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="px-2 py-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+              Summarize &amp; Structure
+            </DropdownMenuLabel>
             <DropdownMenuItem
               onClick={() =>
                 void runAiAction("summarize", { action: "summarize" })
               }
-              className="cursor-pointer text-xs"
+              className="cursor-pointer gap-2 text-xs"
             >
-              Summarize into bullets
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => void runAiAction("expand", { action: "expand" })}
-              className="cursor-pointer text-xs"
-            >
-              Expand with detail
+              <FileText className="size-3.5 text-primary" />
+              Summarize key takeaways
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() =>
-                void runAiAction("tone", { action: "tone", tone: "executive" })
+                void runAiAction("action_items", { action: "action_items" })
               }
-              className="cursor-pointer text-xs"
+              className="cursor-pointer gap-2 text-xs"
             >
-              Tone: Executive
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                void runAiAction("tone", { action: "tone", tone: "concise" })
-              }
-              className="cursor-pointer text-xs"
-            >
-              Tone: Concise
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() =>
-                void runAiAction("translate", {
-                  action: "translate",
-                  language: "Arabic",
-                })
-              }
-              className="cursor-pointer text-xs"
-            >
-              Translate → Arabic
+              <CheckSquare className="size-3.5 text-primary" />
+              Extract action items
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => void runAiAction("table", { action: "table" })}
-              className="cursor-pointer text-xs"
+              className="cursor-pointer gap-2 text-xs"
             >
-              Convert into Table
+              <Table2 className="size-3.5 text-primary" />
+              Convert into table
             </DropdownMenuItem>
           </DropdownMenuGroup>
+
+          <DropdownMenuSeparator className="my-1.5" />
+
+          <div className="space-y-1.5 px-1.5 py-1">
+            <p className="flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+              <ListChecks className="size-3" />
+              Change Tone
+            </p>
+            <div className="grid grid-cols-2 gap-1">
+              {TONE_CHOICES.map((tone) => (
+                <button
+                  key={tone.value}
+                  type="button"
+                  disabled={loadingAction !== null}
+                  onClick={() =>
+                    void runAiAction("tone", {
+                      action: "tone",
+                      tone: tone.value,
+                    })
+                  }
+                  className="rounded-md border border-border/70 bg-muted/35 px-2 py-1 text-left text-[11px] font-medium text-foreground transition-colors hover:border-primary/45 hover:bg-accent"
+                >
+                  {tone.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <DropdownMenuSeparator className="my-1.5" />
+
+          <div className="space-y-1.5 px-1.5 py-1">
+            <p className="flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+              <Languages className="size-3" />
+              Translate
+            </p>
+            <div className="flex flex-wrap gap-1">
+              {TRANSLATE_LANGUAGES.map((lang) => (
+                <button
+                  key={lang}
+                  type="button"
+                  disabled={loadingAction !== null}
+                  onClick={() =>
+                    void runAiAction("translate", {
+                      action: "translate",
+                      language: lang,
+                    })
+                  }
+                  className="rounded-md border border-border/70 bg-muted/35 px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/45 hover:bg-accent"
+                >
+                  {lang}
+                </button>
+              ))}
+            </div>
+          </div>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

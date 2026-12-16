@@ -331,9 +331,54 @@
   overflow: hidden;
 }
 
+.mawlio-editor table[data-table-align="center"] {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.mawlio-editor table[data-table-align="right"] {
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.mawlio-editor table[data-table-borders="horizontal"] th,
+.mawlio-editor table[data-table-borders="horizontal"] td {
+  border-left: none;
+  border-right: none;
+}
+
+.mawlio-editor table[data-table-borders="horizontal"] {
+  border-left: none;
+  border-right: none;
+}
+
+.mawlio-editor table[data-table-borders="minimal"],
+.mawlio-editor table[data-table-borders="minimal"] th,
+.mawlio-editor table[data-table-borders="minimal"] td {
+  border-color: transparent;
+}
+
+.mawlio-editor table[data-table-borders="minimal"] th {
+  border-bottom: 1px solid var(--border);
+}
+
+.mawlio-editor table[data-table-density="compact"] th,
+.mawlio-editor table[data-table-density="compact"] td {
+  padding: 0.25rem 0.5rem;
+}
+
+.mawlio-editor table[data-table-density="relaxed"] th,
+.mawlio-editor table[data-table-density="relaxed"] td {
+  padding: 0.75rem 0.95rem;
+}
+
+.mawlio-editor table[data-table-striped="true"] tbody tr:nth-child(even) td {
+  background-color: color-mix(in oklch, var(--muted) 35%, transparent);
+}
+
 .mawlio-editor th,
 .mawlio-editor td {
-  min-width: 72px;
+  min-width: 60px;
   border: 1px solid var(--border);
   padding: 0.5rem 0.7rem;
   vertical-align: top;
@@ -356,12 +401,19 @@
 
 .mawlio-editor .column-resize-handle {
   position: absolute;
-  right: -2px;
+  right: -3px;
   top: 0;
   bottom: -2px;
-  width: 4px;
+  width: 5px;
   background-color: var(--primary);
+  opacity: 0.85;
+  cursor: col-resize;
+  z-index: 10;
   pointer-events: none;
+}
+
+.mawlio-editor.resize-cursor {
+  cursor: col-resize;
 }
 
 /* Task Lists */

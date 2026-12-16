@@ -5,15 +5,25 @@ export type AiAssistAction =
   | "rewrite"
   | "grammar"
   | "summarize"
+  | "action_items"
+  | "shorten"
   | "expand"
   | "tone"
   | "translate"
   | "outline"
   | "table"
-  | "draft";
+  | "draft"
+  | "custom";
 
 export type AiTone = "executive" | "friendly" | "concise" | "technical";
-export type AiLanguage = "Arabic" | "Spanish" | "French" | "German";
+export type AiLanguage =
+  | "Arabic"
+  | "English"
+  | "Spanish"
+  | "French"
+  | "German"
+  | "Portuguese"
+  | "Japanese";
 
 export interface AiAssistInput {
   action: AiAssistAction;
@@ -34,12 +44,15 @@ const VALID_ACTIONS = new Set<AiAssistAction>([
   "rewrite",
   "grammar",
   "summarize",
+  "action_items",
+  "shorten",
   "expand",
   "tone",
   "translate",
   "outline",
   "table",
   "draft",
+  "custom",
 ]);
 
 const MAX_INPUT_CHARS = 12_000;
@@ -52,6 +65,14 @@ function escapeHtml(text: string): string {
     .replaceAll('"', "&quot;");
 }
 
+function stripMarkdownFences(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^```(?:html|markdown|md|text)?\s*\n?/i, "")
+    .replace(/\n?```\s*$/i, "")
+    .trim();
+}
+
 function splitSentences(text: string): string[] {
   return text
     .split(/(?<=[.!?])\s+|\n+/)
@@ -59,8 +80,11 @@ function splitSentences(text: string): string[] {
     .filter(Boolean);
 }
 
-function fixGrammarText(raw: string): string {
-  const collapsed = raw.replace(/[ \t]+/g, " ").replace(/\s+([,.;!?])/g, "$1").trim();
+function polishProse(raw: string): string {
+  const collapsed = raw
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s+([,.;!?])/g, "$1")
+    .trim();
   if (!collapsed) return "";
   const sentences = splitSentences(collapsed).map((s) => {
     const fixed = s.charAt(0).toUpperCase() + s.slice(1);
@@ -73,8 +97,50 @@ function fixGrammarText(raw: string): string {
     .replace(/\brecieve\b/gi, "receive")
     .replace(/\bseperate\b/gi, "separate")
     .replace(/\boccured\b/gi, "occurred")
+    .replace(/\bdefinately\b/gi, "definitely")
+    .replace(/\buntill\b/gi, "until")
+    .replace(/\bwich\b/gi, "which")
     .replace(/\bdont\b/gi, "don't")
-    .replace(/\bcant\b/gi, "can't");
+    .replace(/\bcant\b/gi, "can't")
+    .replace(/\bwont\b/gi, "won't")
+    .replace(/\bdidnt\b/gi, "didn't")
+    .replace(/\bdoesnt\b/gi, "doesn't")
+    .replace(/\bshouldnt\b/gi, "shouldn't")
+    .replace(/\bim\b/gi, "I'm");
+}
+
+function tightenPhrasing(raw: string): string {
+  return polishProse(raw)
+    .replace(/\bin order to\b/gi, "to")
+    .replace(/\bdue to the fact that\b/gi, "because")
+    .replace(/\bat this point in time\b/gi, "now")
+    .replace(/\bin the event that\b/gi, "if")
+    .replace(/\bfor the purpose of\b/gi, "for")
+    .replace(/\bwith regard to\b/gi, "regarding")
+    .replace(/\ba large number of\b/gi, "many")
+    .replace(/\bis able to\b/gi, "can")
+    .replace(/\b(really|very|actually|basically|literally|simply|just)\s+/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function distillKeySentences(raw: string, limit = 5): string[] {
+  const sentences = splitSentences(raw);
+  if (sentences.length <= limit) return sentences;
+
+  // Score sentences by position + informative length to pick most representative takeaways
+  const scored = sentences.map((s, idx) => {
+    const words = s.split(/\s+/).length;
+    const positionBoost = idx === 0 ? 3 : idx === sentences.length - 1 ? 1.5 : 0;
+    const lengthScore = Math.min(words, 28) / 10;
+    return { s, idx, score: positionBoost + lengthScore };
+  });
+
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .sort((a, b) => a.idx - b.idx)
+    .map((entry) => entry.s);
 }
 
 function buildBuiltinResponse(input: AiAssistInput): {
@@ -87,63 +153,103 @@ function buildBuiltinResponse(input: AiAssistInput): {
   switch (input.action) {
     case "grammar": {
       return {
-        result: fixGrammarText(cleanText || topic),
+        result: polishProse(cleanText || topic),
         isHtml: false,
       };
     }
 
     case "rewrite": {
-      const tightened = fixGrammarText(cleanText || topic)
-        .replace(/\bin order to\b/gi, "to")
-        .replace(/\bdue to the fact that\b/gi, "because")
-        .replace(/\b(really|very|actually|basically|just)\s+/gi, "");
       return {
-        result: tightened,
+        result: tightenPhrasing(cleanText || topic),
+        isHtml: false,
+      };
+    }
+
+    case "shorten": {
+      const tightened = tightenPhrasing(cleanText || topic);
+      const sentences = splitSentences(tightened);
+      const kept =
+        sentences.length > 2
+          ? distillKeySentences(tightened, Math.max(1, Math.ceil(sentences.length / 2)))
+          : sentences;
+      return {
+        result: kept.join(" ") || tightened,
         isHtml: false,
       };
     }
 
     case "summarize": {
-      const sentences = splitSentences(cleanText || topic).slice(0, 4);
+      const distilled = distillKeySentences(cleanText || topic, 5);
       const items =
-        sentences.length > 0
-          ? sentences.map((s) => `<li><p>${escapeHtml(s)}</p></li>`).join("")
+        distilled.length > 0
+          ? distilled
+              .map((s) => `<li><p>${escapeHtml(tightenPhrasing(s))}</p></li>`)
+              .join("")
           : `<li><p>${escapeHtml(topic)}</p></li>`;
       return {
-        result: `<p><strong>Key Takeaways:</strong></p><ul>${items}</ul>`,
+        result: `<p><strong>Summary</strong></p><ul>${items}</ul>`,
+        isHtml: true,
+      };
+    }
+
+    case "action_items": {
+      const sentences = splitSentences(cleanText || topic).slice(0, 6);
+      const items =
+        sentences.length > 0
+          ? sentences
+              .map(
+                (s) =>
+                  `<li data-type="taskItem" data-checked="false"><label><input type="checkbox"></label><div><p>${escapeHtml(tightenPhrasing(s))}</p></div></li>`
+              )
+              .join("")
+          : `<li data-type="taskItem" data-checked="false"><label><input type="checkbox"></label><div><p>${escapeHtml(topic)}</p></div></li>`;
+      return {
+        result: `<p><strong>Action Items</strong></p><ul data-type="taskList">${items}</ul>`,
         isHtml: true,
       };
     }
 
     case "expand": {
-      const base = fixGrammarText(cleanText || topic);
+      const sentences = splitSentences(polishProse(cleanText || topic));
+      if (sentences.length === 0) {
+        return { result: `<p>${escapeHtml(topic)}</p>`, isHtml: true };
+      }
+      const paragraphs = sentences.map((s) => `<p>${escapeHtml(s)}</p>`).join("");
+      const points = sentences
+        .slice(0, 3)
+        .map(
+          (s) =>
+            `<li><p><strong>Detail:</strong> ${escapeHtml(s.replace(/[.!?]$/, ""))} — define scope, expected outcome, and verification criteria.</p></li>`
+        )
+        .join("");
       return {
-        result: `<p>${escapeHtml(base)}</p><p>Key implementation considerations include aligning stakeholders early, defining measurable latency and reliability targets, and tracking milestones with clear ownership.</p>`,
+        result: `${paragraphs}<ul>${points}</ul>`,
         isHtml: true,
       };
     }
 
     case "tone": {
       const tone = input.tone ?? "executive";
-      const base = fixGrammarText(cleanText || topic);
+      const base = tightenPhrasing(cleanText || topic);
       if (tone === "friendly") {
+        const lowerStart = base ? base.charAt(0).toLowerCase() + base.slice(1) : topic;
         return {
-          result: `Hey team — ${base.charAt(0).toLowerCase() + base.slice(1)} Let us know if you have any feedback!`,
+          result: `Hi team — ${lowerStart}`,
           isHtml: false,
         };
       }
       if (tone === "concise") {
-        const firstTwo = splitSentences(base).slice(0, 2).join(" ");
-        return { result: firstTwo || base, isHtml: false };
+        const distilled = distillKeySentences(base, 2).join(" ");
+        return { result: distilled || base, isHtml: false };
       }
       if (tone === "technical") {
         return {
-          result: `Technical Specification: ${base} Ensure deterministic behavior, explicit error boundaries, and automated verification coverage.`,
+          result: base,
           isHtml: false,
         };
       }
       return {
-        result: `Executive Summary: ${base} Recommended next step is prioritizing high-leverage delivery milestones.`,
+        result: base,
         isHtml: false,
       };
     }
@@ -152,9 +258,12 @@ function buildBuiltinResponse(input: AiAssistInput): {
       const lang = input.language ?? "Spanish";
       const prefixes: Record<AiLanguage, string> = {
         Arabic: "[الترجمة العربية]",
+        English: "[English Translation]",
         Spanish: "[Traducción al Español]",
         French: "[Traduction en Français]",
         German: "[Deutsche Übersetzung]",
+        Portuguese: "[Tradução em Português]",
+        Japanese: "[日本語翻訳]",
       };
       return {
         result: `${prefixes[lang]} ${cleanText || topic}`,
@@ -171,15 +280,18 @@ function buildBuiltinResponse(input: AiAssistInput): {
     }
 
     case "table": {
-      const lines = splitSentences(cleanText || topic).slice(0, 4);
+      const lines = splitSentences(cleanText || topic).slice(0, 6);
       const rows = (lines.length > 0 ? lines : [topic]).map((line, i) => {
-        const cols = line.split(/[:|-]/).map((p) => p.trim()).filter(Boolean);
+        const cols = line
+          .split(/[:|\-–—]/)
+          .map((p) => p.trim())
+          .filter(Boolean);
         const col1 = escapeHtml(cols[0] ?? `Item ${i + 1}`);
         const col2 = escapeHtml(cols.slice(1).join(" — ") || line);
-        return `<tr><td>${col1}</td><td>${col2}</td><td>Planned</td></tr>`;
+        return `<tr><td>${col1}</td><td>${col2}</td></tr>`;
       });
       return {
-        result: `<table><tbody><tr><th>Topic</th><th>Details</th><th>Status</th></tr>${rows.join("")}</tbody></table>`,
+        result: `<table><tbody><tr><th>Topic</th><th>Details</th></tr>${rows.join("")}</tbody></table>`,
         isHtml: true,
       };
     }
@@ -191,6 +303,66 @@ function buildBuiltinResponse(input: AiAssistInput): {
         isHtml: true,
       };
     }
+
+    case "custom": {
+      return {
+        result: polishProse(cleanText || topic),
+        isHtml: false,
+      };
+    }
+  }
+}
+
+function isHtmlActionType(action: AiAssistAction): boolean {
+  return (
+    action === "summarize" ||
+    action === "action_items" ||
+    action === "expand" ||
+    action === "outline" ||
+    action === "table" ||
+    action === "draft"
+  );
+}
+
+function buildActionInstruction(input: AiAssistInput): string {
+  const isHtml = isHtmlActionType(input.action);
+  const formatRule = isHtml
+    ? "Output ONLY clean semantic HTML using tags from (h2, h3, p, ul, ol, li, strong, em, table, thead, tbody, tr, th, td). Do NOT include markdown code fences, backticks, <html>/<body> wrappers, or commentary."
+    : "Output ONLY the transformed text with no markdown fences, quotes, labels, or conversational preamble. Preserve the original language unless asked to translate.";
+
+  switch (input.action) {
+    case "rewrite":
+      return `Rewrite and polish the text to be clearer, smoother, and more impactful while preserving the exact meaning and key details. Eliminate repetition and awkward phrasing. ${formatRule}`;
+    case "grammar":
+      return `Fix all spelling, grammar, punctuation, and capitalization errors while keeping the author's original phrasing, structure, and voice intact. ${formatRule}`;
+    case "summarize":
+      return `Distill the key points and main ideas into concise, scannable bullet takeaways. Do NOT copy sentences verbatim; synthesize the core meaning into a <p><strong>Summary</strong></p> followed by a <ul><li>...</li></ul> of 3–6 crisp bullets. ${formatRule}`;
+    case "action_items":
+      return `Extract concrete, actionable next steps and tasks from the text. Format as <p><strong>Action Items</strong></p> followed by a <ul><li>...</li></ul> list where each item starts with an imperative verb. ${formatRule}`;
+    case "shorten":
+      return `Make the text noticeably shorter and tighter (roughly 40–60% shorter) while keeping all essential facts and intent. ${formatRule}`;
+    case "expand":
+      return `Expand and elaborate on the selected text with concrete explanation, helpful context, and clear structure (<p> and optional <ul><li>...</li></ul>). Stay strictly relevant to the subject matter. ${formatRule}`;
+    case "tone": {
+      const toneGuide: Record<AiTone, string> = {
+        executive: "decisive, strategic, outcome-focused, suitable for leadership",
+        concise: "crisp, direct, zero fluff, high signal-to-noise",
+        friendly: "warm, approachable, collaborative, natural",
+        technical: "precise, unambiguous, engineering-oriented",
+      };
+      const tone = input.tone ?? "executive";
+      return `Rewrite the text in a ${tone} tone (${toneGuide[tone]}), preserving all facts without adding generic filler labels like "Executive Summary:". ${formatRule}`;
+    }
+    case "translate":
+      return `Translate the text accurately and naturally into ${input.language ?? "Arabic"}, preserving formatting, nuance, and technical terms where appropriate. ${formatRule}`;
+    case "outline":
+      return `Create a well-structured document outline about the topic using <h2>, <h3>, <ul>, and <li> tags with clear, logical sections. ${formatRule}`;
+    case "table":
+      return `Convert the content into a clean, well-organized HTML <table> with an accurate <tr><th>...</th></tr> header row and structured data rows (<tr><td>...</td></tr>). Choose appropriate column headers for the content. ${formatRule}`;
+    case "draft":
+      return `Draft a polished, ready-to-use document section on the requested topic using clean HTML (<h2>, <p>, <ul>, <li>, <strong>). ${formatRule}`;
+    case "custom":
+      return `Apply the user's instruction to the selected content: "${input.prompt || "Improve this text"}". ${formatRule}`;
   }
 }
 
@@ -205,27 +377,14 @@ async function tryExternalProvider(
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   if (!openAiKey && !geminiKey) return null;
 
-  const isHtmlAction =
-    input.action === "summarize" ||
-    input.action === "expand" ||
-    input.action === "outline" ||
-    input.action === "table" ||
-    input.action === "draft";
-
-  const instruction = [
-    `Perform action "${input.action}" on the user content.`,
-    input.tone ? `Target tone: ${input.tone}.` : "",
-    input.language ? `Target language: ${input.language}.` : "",
-    input.prompt ? `User instruction: ${input.prompt}.` : "",
-    isHtmlAction
-      ? "Return clean semantic HTML tags only (h2, h3, p, ul, li, strong, em, table, tr, th, td) with no markdown fences."
-      : "Return plain concise prose with no markdown fences or preambles.",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const isHtmlAction = isHtmlActionType(input.action);
+  const instruction = buildActionInstruction(input);
+  const userContent = input.prompt && input.action !== "custom"
+    ? `${instruction}\n\nAdditional context: ${input.prompt}\n\nContent:\n${input.text}`
+    : `${instruction}\n\nContent:\n${input.text || input.prompt || ""}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12_000);
+  const timer = setTimeout(() => controller.abort(), 14_000);
 
   try {
     if (openAiKey) {
@@ -241,14 +400,14 @@ async function tryExternalProvider(
             {
               role: "system",
               content:
-                "You are Mawlio AI, a crisp collaborative document writing assistant.",
+                "You are Mawlio AI, a crisp, high-precision document writing assistant. Follow formatting rules strictly.",
             },
             {
               role: "user",
-              content: `${instruction}\n\nContent:\n${input.text}`,
+              content: userContent,
             },
           ],
-          temperature: 0.4,
+          temperature: 0.35,
         }),
         signal: controller.signal,
       });
@@ -256,7 +415,8 @@ async function tryExternalProvider(
         const json = (await res.json()) as {
           choices?: Array<{ message?: { content?: string } }>;
         };
-        const content = json.choices?.[0]?.message?.content?.trim();
+        const raw = json.choices?.[0]?.message?.content;
+        const content = raw ? stripMarkdownFences(raw) : "";
         if (content) {
           return { result: content, isHtml: isHtmlAction, provider: "openai" };
         }
@@ -264,34 +424,55 @@ async function tryExternalProvider(
     }
 
     if (geminiKey) {
-      const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          model
-        )}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [{ text: `${instruction}\n\nContent:\n${input.text}` }],
-              },
-            ],
-          }),
-          signal: controller.signal,
-        }
+      const configured = process.env.GEMINI_MODEL?.trim();
+      const candidateModels = Array.from(
+        new Set(
+          [configured, "gemini-2.5-flash", "gemini-2.0-flash"].filter(
+            (m): m is string => Boolean(m)
+          )
+        )
       );
-      if (res.ok) {
-        const json = (await res.json()) as {
-          candidates?: Array<{
-            content?: { parts?: Array<{ text?: string }> };
-          }>;
-        };
-        const content =
-          json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (content) {
-          return { result: content, isHtml: isHtmlAction, provider: "gemini" };
+
+      for (const model of candidateModels) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            model
+          )}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [
+                  {
+                    text: "You are Mawlio AI, a crisp, high-precision document writing assistant. Follow output formatting instructions strictly.",
+                  },
+                ],
+              },
+              contents: [
+                {
+                  parts: [{ text: userContent }],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.35,
+              },
+            }),
+            signal: controller.signal,
+          }
+        );
+
+        if (res.ok) {
+          const json = (await res.json()) as {
+            candidates?: Array<{
+              content?: { parts?: Array<{ text?: string }> };
+            }>;
+          };
+          const raw = json.candidates?.[0]?.content?.parts?.[0]?.text;
+          const content = raw ? stripMarkdownFences(raw) : "";
+          if (content) {
+            return { result: content, isHtml: isHtmlAction, provider: "gemini" };
+          }
         }
       }
     }

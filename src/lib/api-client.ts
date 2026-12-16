@@ -411,16 +411,26 @@ export interface AiAssistClientRequest {
     | "rewrite"
     | "grammar"
     | "summarize"
+    | "action_items"
+    | "shorten"
     | "expand"
     | "tone"
     | "translate"
     | "outline"
     | "table"
-    | "draft";
+    | "draft"
+    | "custom";
   text: string;
   prompt?: string;
   tone?: "executive" | "friendly" | "concise" | "technical";
-  language?: "Arabic" | "Spanish" | "French" | "German";
+  language?:
+    | "Arabic"
+    | "English"
+    | "Spanish"
+    | "French"
+    | "German"
+    | "Portuguese"
+    | "Japanese";
 }
 
 export const aiApi = {

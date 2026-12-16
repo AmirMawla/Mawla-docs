@@ -49,7 +49,7 @@ export function EditorStatusBar({
         : null;
 
   return (
-    <footer className="border-t border-border/70 bg-background/90 backdrop-blur-xs">
+    <footer className="no-print shrink-0 border-t border-border/70 bg-background/90 backdrop-blur-xs">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-muted-foreground sm:px-6">
         <div className="flex flex-wrap items-center gap-3">
           {editor ? (

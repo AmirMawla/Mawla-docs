@@ -42,6 +42,21 @@ describe("AiAssistantService", () => {
       language: "Arabic",
     });
     expect(translated.result).toContain("Welcome to Mawlio");
+
+    const shortened = await aiAssistantService.assist({
+      action: "shorten",
+      text: "In order to ship faster, we should basically keep it very simple. Due to the fact that complexity slows teams down, let us cut scope. A third extra sentence can also be trimmed.",
+    });
+    expect(shortened.isHtml).toBe(false);
+    expect(shortened.result.length).toBeLessThan(180);
+
+    const actions = await aiAssistantService.assist({
+      action: "action_items",
+      text: "Review architecture RFC. Finalize database indexes.",
+    });
+    expect(actions.isHtml).toBe(true);
+    expect(actions.result).toContain('data-type="taskList"');
+    expect(actions.result).toContain("Review architecture RFC");
   });
 
   it("rejects empty inputs and unsupported actions", async () => {

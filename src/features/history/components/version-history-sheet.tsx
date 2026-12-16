@@ -83,9 +83,10 @@ export function VersionHistorySheet({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="right"
-          className="w-full gap-0 p-0 sm:max-w-3xl"
+          size="wide"
+          className="gap-0 p-0"
         >
-          <SheetHeader className="border-b border-border/80 px-5 py-4">
+          <SheetHeader className="shrink-0 border-b border-border/80 px-5 py-4 pr-12">
             <SheetTitle className="flex items-center gap-2">
               <History className="size-4 text-primary" />
               Version history
@@ -108,8 +109,8 @@ export function VersionHistorySheet({
               </Button>
             </div>
           ) : (
-            <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[260px_1fr]">
-              <ScrollArea className="max-h-60 border-b border-border/70 md:max-h-none md:border-r md:border-b-0">
+            <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)]">
+              <ScrollArea className="max-h-56 shrink-0 border-b border-border/70 md:max-h-none md:border-r md:border-b-0">
                 <div className="space-y-1 p-3" role="listbox" aria-label="Document versions">
                   {isLoadingList ? (
                     Array.from({ length: 4 }, (_, i) => (
@@ -191,9 +192,9 @@ export function VersionHistorySheet({
                 </div>
               </ScrollArea>
 
-              <div className="flex min-h-0 flex-col bg-muted/25">
-                <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-background/80 px-4 py-2.5">
-                  <span className="text-xs font-medium text-muted-foreground">
+              <div className="flex min-h-0 min-w-0 flex-col bg-muted/25">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background/80 px-4 py-2.5">
+                  <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">
                     {selectedSummary
                       ? `Preview · ${formatExactDate(selectedSummary.createdAt)}`
                       : "Select a version"}
@@ -207,7 +208,7 @@ export function VersionHistorySheet({
                         !selectedVersion || isCurrentSelected || isRestoring
                       }
                       onClick={() => setConfirmOpen(true)}
-                      className="h-7 gap-1.5 px-2.5 text-xs"
+                      className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
                     >
                       {isRestoring ? (
                         <Loader2 className="size-3.5 animate-spin" />
@@ -220,7 +221,7 @@ export function VersionHistorySheet({
                     <Tooltip>
                       <TooltipTrigger
                         render={
-                          <span className="cursor-not-allowed rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground opacity-70" />
+                          <span className="shrink-0 cursor-not-allowed rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground opacity-70" />
                         }
                       >
                         Read-only
@@ -232,7 +233,7 @@ export function VersionHistorySheet({
                   )}
                 </div>
 
-                <ScrollArea className="flex-1 p-4">
+                <ScrollArea className="min-h-0 flex-1 p-4">
                   {isLoadingPreview ? (
                     <div className="space-y-3 rounded-xl border border-border bg-card p-5">
                       <div className="h-6 w-1/2 animate-pulse rounded bg-muted" />

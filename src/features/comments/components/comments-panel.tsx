@@ -79,9 +79,9 @@ export function CommentsPanel(props: CommentsPanelProps) {
     return (
       <aside
         aria-label="Document comments"
-        className="sticky top-14 flex h-[calc(100vh-3.5rem)] w-80 shrink-0 flex-col border-l border-border/80 bg-background xl:w-96"
+        className="flex h-full min-h-0 w-80 shrink-0 flex-col border-l border-border/80 bg-background xl:w-96"
       >
-        <div className="flex items-center justify-between border-b border-border/80 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-border/80 px-4 py-3">
           <div className="flex items-center gap-2">
             <MessageSquare className="size-4 text-primary" />
             <h2 className="text-sm font-semibold text-foreground">Comments</h2>
@@ -106,8 +106,8 @@ export function CommentsPanel(props: CommentsPanelProps) {
 
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
-        <SheetHeader className="border-b border-border/80 px-4 py-3">
+      <SheetContent side="right" className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-md">
+        <SheetHeader className="shrink-0 border-b border-border/80 px-4 py-3 pr-11">
           <SheetTitle className="flex items-center gap-2 text-sm">
             <MessageSquare className="size-4 text-primary" />
             Comments
@@ -215,12 +215,12 @@ function CommentsPanelBody({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <span aria-live="polite" className="sr-only">
         {announcement}
       </span>
 
-      <div className="border-b border-border/60 px-4 py-2.5">
+      <div className="shrink-0 border-b border-border/60 px-4 py-2.5">
         <Tabs
           value={filter}
           onValueChange={(v) => setFilter(v as CommentFilter)}
@@ -308,7 +308,7 @@ function CommentsPanelBody({
             e.preventDefault();
             void handleSubmit();
           }}
-          className="border-t border-border/80 bg-muted/20 p-3"
+          className="shrink-0 border-t border-border/80 bg-muted/20 p-3"
         >
           {pendingAnchor && (
             <div className="mb-2 flex items-start justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px]">

@@ -54,6 +54,13 @@ import {
   HeadingSelect,
   type TextStyleValue,
 } from "@/features/editor/components/heading-select";
+import { ColorPickerPopover } from "@/features/editor/components/color-picker";
+import {
+  BookmarkDialog,
+  FootnoteDialog,
+  LinkDialog,
+  TableInsertDialog,
+} from "@/features/editor/components/editor-dialogs";
 import { ToolbarButton } from "@/features/editor/components/toolbar-button";
 import { ApiClientError, mediaApi } from "@/lib/api-client";
 
@@ -72,25 +79,6 @@ const ALLOWED_IMAGE_TYPES = new Set([
   "image/png",
   "image/webp",
 ]);
-
-const TEXT_COLORS = [
-  { label: "Default", value: null },
-  { label: "Teal", value: "#0f766e" },
-  { label: "Ocean Blue", value: "#2563eb" },
-  { label: "Violet", value: "#7c3aed" },
-  { label: "Amber", value: "#d97706" },
-  { label: "Crimson", value: "#dc2626" },
-  { label: "Slate", value: "#475569" },
-] as const;
-
-const HIGHLIGHT_COLORS = [
-  { label: "None", value: null },
-  { label: "Sunbeam", value: "#fef08a" },
-  { label: "Mint", value: "#bbf7d0" },
-  { label: "Sky", value: "#bae6fd" },
-  { label: "Lavender", value: "#ddd6fe" },
-  { label: "Coral", value: "#fecdd3" },
-] as const;
 
 interface CapturedFormat {
   bold: boolean;
@@ -143,6 +131,11 @@ function EditorToolbarInner({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [formatBrush, setFormatBrush] = useState<CapturedFormat | null>(null);
+  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
+  const [linkInitialUrl, setLinkInitialUrl] = useState("");
+  const [isBookmarkDialogOpen, setIsBookmarkDialogOpen] = useState(false);
+  const [isFootnoteDialogOpen, setIsFootnoteDialogOpen] = useState(false);
+  const [isTableDialogOpen, setIsTableDialogOpen] = useState(false);
 
   const state = useEditorState({
     editor,
@@ -225,30 +218,16 @@ function EditorToolbarInner({
 
   function handleSetLink() {
     const previousUrl = (editor.getAttributes("link").href as string | undefined) ?? "";
-    const url = window.prompt("Enter URL (https://..., mailto:..., or #bm-...):", previousUrl);
-    if (url === null) return;
-    const trimmed = url.trim();
-    if (!trimmed) {
-      editor.chain().focus().extendMarkRange("link").unsetLink().run();
-      return;
-    }
-    if (!/^(https?:\/\/|mailto:|#)/i.test(trimmed)) {
-      toast.error("Please enter a valid http(s), mailto, or bookmark link.");
-      return;
-    }
-    editor.chain().focus().extendMarkRange("link").setLink({ href: trimmed }).run();
+    setLinkInitialUrl(previousUrl);
+    setIsLinkDialogOpen(true);
   }
 
   function handleInsertBookmark() {
-    const label = window.prompt("Bookmark name:", "Key Section");
-    if (!label || !label.trim()) return;
-    editor.chain().focus().insertBookmark(label.trim()).run();
+    setIsBookmarkDialogOpen(true);
   }
 
   function handleInsertFootnote() {
-    const note = window.prompt("Footnote text:", "Citation or side note");
-    if (!note || !note.trim()) return;
-    editor.chain().focus().insertFootnote(note.trim()).run();
+    setIsFootnoteDialogOpen(true);
   }
 
   async function handleImagePicked(e: React.ChangeEvent<HTMLInputElement>) {
@@ -295,7 +274,7 @@ function EditorToolbarInner({
           : AlignLeft;
 
   return (
-    <div className="no-print sticky top-16 z-30 border-b border-border/70 bg-background/90 backdrop-blur-md">
+    <div className="no-print z-30 shrink-0 border-b border-border/70 bg-background/90 backdrop-blur-md">
       <div
         role="toolbar"
         aria-label="Formatting toolbar"
@@ -375,90 +354,64 @@ function EditorToolbarInner({
         />
 
         {/* Text Color Picker */}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Text color"
-                title="Text color"
-                className="relative"
-              />
-            }
-          >
-            <Palette className="size-3.5" />
-            {state.textColor && (
-              <span
-                className="absolute right-1 bottom-0.5 left-1 h-0.5 rounded-full"
-                style={{ backgroundColor: state.textColor }}
-              />
-            )}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-40">
-            {TEXT_COLORS.map((c) => (
-              <DropdownMenuItem
-                key={c.label}
-                onClick={() =>
-                  c.value
-                    ? editor.chain().focus().setColor(c.value).run()
-                    : editor.chain().focus().unsetColor().run()
-                }
-                className="cursor-pointer gap-2 text-xs"
-              >
+        <ColorPickerPopover
+          label="Text color"
+          resetLabel="Default"
+          value={state.textColor}
+          onChange={(color) =>
+            color
+              ? editor.chain().focus().setColor(color).run()
+              : editor.chain().focus().unsetColor().run()
+          }
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Text color"
+              title="Text color"
+              className="relative"
+            >
+              <Palette className="size-3.5" />
+              {state.textColor && (
                 <span
-                  className="size-3.5 rounded-full border border-border"
-                  style={{ backgroundColor: c.value ?? "currentColor" }}
+                  className="absolute right-1 bottom-0.5 left-1 h-0.5 rounded-full"
+                  style={{ backgroundColor: state.textColor }}
                 />
-                {c.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              )}
+            </Button>
+          }
+        />
 
         {/* Highlight Color Picker */}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Highlight color"
-                title="Highlight color"
-                className="relative"
-              />
-            }
-          >
-            <Highlighter className="size-3.5" />
-            {state.highlightColor && (
-              <span
-                className="absolute right-1 bottom-0.5 left-1 h-0.5 rounded-full"
-                style={{ backgroundColor: state.highlightColor }}
-              />
-            )}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-40">
-            {HIGHLIGHT_COLORS.map((c) => (
-              <DropdownMenuItem
-                key={c.label}
-                onClick={() =>
-                  c.value
-                    ? editor.chain().focus().toggleHighlight({ color: c.value }).run()
-                    : editor.chain().focus().unsetHighlight().run()
-                }
-                className="cursor-pointer gap-2 text-xs"
-              >
+        <ColorPickerPopover
+          label="Highlight color"
+          resetLabel="No highlight"
+          value={state.highlightColor}
+          onChange={(color) =>
+            color
+              ? editor.chain().focus().setHighlight({ color }).run()
+              : editor.chain().focus().unsetHighlight().run()
+          }
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Highlight color"
+              title="Highlight color"
+              className="relative"
+            >
+              <Highlighter className="size-3.5" />
+              {state.highlightColor && (
                 <span
-                  className="size-3.5 rounded border border-border"
-                  style={{ backgroundColor: c.value ?? "transparent" }}
+                  className="absolute right-1 bottom-0.5 left-1 h-0.5 rounded-full"
+                  style={{ backgroundColor: state.highlightColor }}
                 />
-                {c.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              )}
+            </Button>
+          }
+        />
 
         <ToolbarButton
           label={state.isLink ? "Edit link" : "Insert link"}
@@ -570,17 +523,11 @@ function EditorToolbarInner({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuItem
-              onClick={() =>
-                editor
-                  .chain()
-                  .focus()
-                  .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-                  .run()
-              }
+              onClick={() => setIsTableDialogOpen(true)}
               className="cursor-pointer gap-2 text-xs"
             >
               <Table2 className="size-3.5" />
-              Table (3 × 3)
+              Table (Choose size...)
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => editor.chain().focus().toggleCodeBlock().run()}
@@ -684,6 +631,48 @@ function EditorToolbarInner({
           />
         )}
       </div>
+
+      <BookmarkDialog
+        open={isBookmarkDialogOpen}
+        onOpenChange={setIsBookmarkDialogOpen}
+        onInsert={(label) => {
+          editor.chain().focus().insertBookmark(label).run();
+        }}
+      />
+
+      <FootnoteDialog
+        open={isFootnoteDialogOpen}
+        onOpenChange={setIsFootnoteDialogOpen}
+        onInsert={(note) => {
+          editor.chain().focus().insertFootnote(note).run();
+        }}
+      />
+
+      <LinkDialog
+        editor={editor}
+        open={isLinkDialogOpen}
+        initialUrl={linkInitialUrl}
+        hasExistingLink={state.isLink}
+        onOpenChange={setIsLinkDialogOpen}
+        onApply={(url) => {
+          editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
+        }}
+        onRemove={() => {
+          editor.chain().focus().extendMarkRange("link").unsetLink().run();
+        }}
+      />
+
+      <TableInsertDialog
+        open={isTableDialogOpen}
+        onOpenChange={setIsTableDialogOpen}
+        onInsert={({ rows, cols, withHeaderRow }) => {
+          editor
+            .chain()
+            .focus()
+            .insertTable({ rows, cols, withHeaderRow })
+            .run();
+        }}
+      />
     </div>
   );
 }

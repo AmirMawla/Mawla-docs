@@ -147,9 +147,9 @@ export function EditorHeader({
       : `Shared by ${ownerFirstName}`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/75 bg-background/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+    <header className="no-print shrink-0 border-b border-border/75 bg-background/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Tooltip>
             <TooltipTrigger
               render={
@@ -167,7 +167,7 @@ export function EditorHeader({
           </Tooltip>
 
           <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               {canEdit && isEditingTitle ? (
                 <Input
                   ref={titleInputRef}
@@ -186,26 +186,29 @@ export function EditorHeader({
                       setIsEditingTitle(false);
                     }
                   }}
-                  className="h-7 max-w-sm px-2 text-[15px] font-semibold"
+                  className="h-7 w-full max-w-[260px] px-2 text-[15px] font-semibold sm:max-w-[320px]"
                 />
               ) : canEdit ? (
                 <button
                   type="button"
                   onClick={() => setIsEditingTitle(true)}
-                  title="Click to rename document"
-                  className="group/title inline-flex max-w-full items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left text-[15px] font-semibold tracking-tight text-foreground transition-colors duration-150 hover:bg-muted/75 focus-visible:outline-2 focus-visible:outline-ring"
+                  title={`${title} — Click to rename`}
+                  className="group/title inline-flex min-w-0 max-w-[140px] items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left text-[15px] font-semibold tracking-tight text-foreground transition-colors duration-150 hover:bg-muted/75 focus-visible:outline-2 focus-visible:outline-ring sm:max-w-[210px] md:max-w-[230px] lg:max-w-[270px] xl:max-w-[320px]"
                 >
                   <span className="truncate">{title}</span>
                   <Pencil className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/title:opacity-100" />
                 </button>
               ) : (
-                <span className="block max-w-full truncate px-1.5 py-0.5 text-[15px] font-semibold tracking-tight text-foreground">
+                <span
+                  title={title}
+                  className="block min-w-0 max-w-[140px] truncate px-1.5 py-0.5 text-[15px] font-semibold tracking-tight text-foreground sm:max-w-[210px] md:max-w-[230px] lg:max-w-[270px] xl:max-w-[320px]"
+                >
                   {title}
                 </span>
               )}
 
               {canEdit && (
-                <div className="hidden items-center md:flex">
+                <div className="hidden items-center sm:flex">
                   <SaveStatusIndicator
                     status={saveStatus}
                     onRetry={() => void onRetrySave()}
@@ -215,23 +218,23 @@ export function EditorHeader({
             </div>
 
             <div className="flex items-center gap-2 px-1.5 text-[11px] text-muted-foreground">
-              <RoleBadge role={role} className="h-4 px-1.5 text-[10px]" />
-              <span className="hidden items-center gap-1.5 truncate sm:inline-flex">
+              <RoleBadge role={role} className="h-4 shrink-0 px-1.5 text-[10px]" />
+              <span className="hidden min-w-0 items-center gap-1.5 truncate sm:inline-flex">
                 <UserAvatar
                   name={owner.name}
                   image={owner.image}
                   avatarColor={owner.avatarColor}
                   size="sm"
-                  className="size-3.5"
+                  className="size-3.5 shrink-0"
                 />
-                <span>{attribution}</span>
+                <span className="truncate">{attribution}</span>
               </span>
             </div>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="flex items-center gap-1 rounded-xl border border-border/75 bg-muted/45 p-1 shadow-2xs">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-0.5 rounded-xl border border-border/75 bg-muted/45 p-1 shadow-2xs sm:gap-1">
             {canEdit && (
               <Tooltip>
                 <TooltipTrigger
@@ -240,9 +243,10 @@ export function EditorHeader({
                       type="button"
                       size="sm"
                       variant="ghost"
+                      aria-label="Save version"
                       disabled={saveStatus === "saving"}
                       onClick={() => void onManualSave()}
-                      className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium hover:bg-card"
+                      className="h-8 gap-1.5 rounded-lg px-2 text-xs font-medium hover:bg-card xl:px-2.5"
                     />
                   }
                 >
@@ -251,8 +255,9 @@ export function EditorHeader({
                   ) : (
                     <Save className="size-3.5 text-primary" />
                   )}
-                  <span className="hidden lg:inline">Save version</span>
+                  <span className="hidden xl:inline">Save version</span>
                 </TooltipTrigger>
+                <TooltipContent>Save version snapshot</TooltipContent>
               </Tooltip>
             )}
 

@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TableInsertDialog } from "@/features/editor/components/editor-dialogs";
 import { aiApi, ApiClientError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +49,7 @@ interface SlashItem {
     editor: Editor;
     range: { from: number; to: number };
     openAiPrompt: (mode: "draft" | "outline" | "table") => void;
+    openTablePicker: (range: { from: number; to: number }) => void;
   }) => void;
 }
 
@@ -141,18 +143,12 @@ const SLASH_ITEMS: SlashItem[] = [
   },
   {
     id: "table",
-    label: "Table (3 × 3)",
-    description: "Resizable table with header row & cell shading",
+    label: "Table (Custom Grid...)",
+    description: "Choose rows, columns & header row interactively",
     keywords: "table grid rows columns",
     category: "blocks",
     icon: Table2,
-    run: ({ editor, range }) =>
-      editor
-        .chain()
-        .focus()
-        .deleteRange(range)
-        .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-        .run(),
+    run: ({ range, openTablePicker }) => openTablePicker(range),
   },
   {
     id: "callout",
@@ -248,6 +244,10 @@ export function SlashCommandMenu({ editor, canEdit }: SlashCommandMenuProps) {
   } | null>(null);
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
+  const [tablePickerRange, setTablePickerRange] = useState<{
+    from: number;
+    to: number;
+  } | null>(null);
 
   const matchRef = useRef(match);
   matchRef.current = match;
@@ -333,6 +333,10 @@ export function SlashCommandMenu({ editor, canEdit }: SlashCommandMenuProps) {
           position: { top: currentMatch.top, left: currentMatch.left },
         });
         setAiPrompt("");
+        setMatch(null);
+      },
+      openTablePicker: (range) => {
+        setTablePickerRange(range);
         setMatch(null);
       },
     });
@@ -430,6 +434,26 @@ export function SlashCommandMenu({ editor, canEdit }: SlashCommandMenuProps) {
           </div>
         </form>
       </div>
+    );
+  }
+
+  if (tablePickerRange && editor) {
+    return (
+      <TableInsertDialog
+        open={Boolean(tablePickerRange)}
+        onOpenChange={(open) => {
+          if (!open) setTablePickerRange(null);
+        }}
+        onInsert={({ rows, cols, withHeaderRow }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(tablePickerRange)
+            .insertTable({ rows, cols, withHeaderRow })
+            .run();
+          setTablePickerRange(null);
+        }}
+      />
     );
   }
 

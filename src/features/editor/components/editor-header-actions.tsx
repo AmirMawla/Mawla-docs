@@ -233,6 +233,15 @@ export function EditorHeaderActions({
             <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
+            {onToggleOutline && (
+              <DropdownMenuItem
+                onClick={onToggleOutline}
+                className="cursor-pointer gap-2"
+              >
+                <ListTree className="size-3.5 text-muted-foreground" />
+                {isOutlineOpen ? "Hide outline" : "Show outline"}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onClick={onToggleComments}
               className="flex cursor-pointer items-center justify-between"
