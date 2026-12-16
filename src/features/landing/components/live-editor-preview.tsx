@@ -116,10 +116,35 @@ export function LiveEditorPreview() {
   }
 
   return (
-    <div
-      className="overflow-hidden rounded-2xl border border-border/85 bg-card shadow-[0_24px_70px_-24px_rgba(15,23,42,0.22)] dark:shadow-[0_24px_70px_-24px_rgba(0,0,0,0.65)]"
-      aria-label="Live interactive document studio preview"
-    >
+    <div className="relative">
+      {/* Subtle floating collaborator presence badges */}
+      <div
+        aria-hidden="true"
+        className="mawlio-float-slow pointer-events-none absolute -top-3.5 right-10 z-20 hidden items-center gap-1.5 rounded-full border border-teal-500/35 bg-background/95 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-md backdrop-blur-md xl:inline-flex"
+      >
+        <span className="size-2 rounded-full bg-teal-500" />
+        <span>Sara · Suggesting</span>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="mawlio-float-alt pointer-events-none absolute -bottom-3.5 left-10 z-20 hidden items-center gap-1.5 rounded-full border border-emerald-500/35 bg-background/95 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-md backdrop-blur-md xl:inline-flex"
+      >
+        <span className="size-2 rounded-full bg-emerald-500" />
+        <span>Amir · Live CRDT</span>
+      </div>
+
+      <div
+        className="relative overflow-hidden rounded-3xl border border-border/85 bg-card shadow-[0_28px_80px_-28px_rgba(15,35,32,0.24)] ring-1 ring-black/[0.03] dark:shadow-[0_28px_80px_-28px_rgba(0,0,0,0.72)] dark:ring-white/[0.04]"
+        aria-label="Live interactive document studio preview"
+      >
+        {/* Animated top edge sheen */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px overflow-hidden"
+        >
+          <div className="mawlio-beam-slide h-full w-1/3 bg-gradient-to-r from-transparent via-primary/70 to-transparent" />
+        </div>
       {/* Top Studio Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/40 px-4 py-2.5">
         <div className="flex items-center gap-2.5">
@@ -328,6 +353,7 @@ export function LiveEditorPreview() {
           )}
         </div>
       </div>
+    </div>
     </div>
   );
 }
