@@ -73,11 +73,15 @@ describe("comments utils", () => {
     expect(filterThreads(threads, "resolved")).toHaveLength(1);
   });
 
-  it("parses @mentions cleanly without treating raw text as HTML", () => {
+  it("parses @mentions cleanly without capturing trailing words or raw HTML", () => {
     expect(parseBodyWithMentions("Hey @SaraMawla check <script>")).toEqual([
       { type: "text", value: "Hey " },
-      { type: "mention", value: "@SaraMawla check" },
-      { type: "text", value: " <script>" },
+      { type: "mention", value: "@SaraMawla" },
+      { type: "text", value: " check <script>" },
+    ]);
+    expect(parseBodyWithMentions("@AmirBadran shoof daa")).toEqual([
+      { type: "mention", value: "@AmirBadran" },
+      { type: "text", value: " shoof daa" },
     ]);
   });
 });

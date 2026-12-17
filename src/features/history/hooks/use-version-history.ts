@@ -26,6 +26,7 @@ export function useVersionHistory({
   const [isLoadingList, setIsLoadingList] = useState(false);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
+  const [versionLimit, setVersionLimit] = useState(200);
   const [listError, setListError] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -81,42 +82,54 @@ export function useVersionHistory({
     [loadPreview]
   );
 
-  const refreshList = useCallback(async () => {
-    listAbortRef.current?.abort();
-    const controller = new AbortController();
-    listAbortRef.current = controller;
+  const refreshList = useCallback(
+    async (nextLimit = versionLimit) => {
+      listAbortRef.current?.abort();
+      const controller = new AbortController();
+      listAbortRef.current = controller;
 
-    setIsLoadingList(true);
-    setListError(null);
+      setIsLoadingList(true);
+      setListError(null);
 
-    try {
-      const { versions: items } = await versionsApi.list(
-        documentId,
-        controller.signal
-      );
-      if (controller.signal.aborted) return;
+      try {
+        const { versions: items } = await versionsApi.list(
+          documentId,
+          controller.signal,
+          nextLimit
+        );
+        if (controller.signal.aborted) return;
 
-      setVersions(items);
-      if (items.length > 0) {
-        setSelectedId(items[0].id);
-        void loadPreview(items[0].id);
-      } else {
-        setSelectedId(null);
-        setSelectedVersion(null);
+        setVersions(items);
+        if (items.length > 0) {
+          setSelectedId((prev) =>
+            prev && items.some((v) => v.id === prev) ? prev : items[0].id
+          );
+          const initialId = items[0].id;
+          void loadPreview(initialId);
+        } else {
+          setSelectedId(null);
+          setSelectedVersion(null);
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setListError(
+          err instanceof ApiClientError
+            ? err.message
+            : "Unable to load version history"
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingList(false);
+        }
       }
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      setListError(
-        err instanceof ApiClientError
-          ? err.message
-          : "Unable to load version history"
-      );
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsLoadingList(false);
-      }
-    }
-  }, [documentId, loadPreview]);
+    },
+    [documentId, loadPreview, versionLimit]
+  );
+
+  const loadAllVersions = useCallback(() => {
+    setVersionLimit(500);
+    void refreshList(500);
+  }, [refreshList]);
 
   useEffect(() => {
     if (!open) {
@@ -183,6 +196,8 @@ export function useVersionHistory({
     announcement,
     selectVersion,
     refreshList,
+    loadAllVersions,
+    versionLimit,
     restoreSelected,
   };
 }

@@ -217,7 +217,7 @@ export function ProfileView() {
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
             <Link
-              href="/"
+              href="/documents"
               className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="size-3.5" />

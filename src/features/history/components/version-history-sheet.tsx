@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { AlertCircle, History, Loader2, RotateCcw } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertCircle, History, Loader2, RotateCcw, Search } from "lucide-react";
 import { canEdit } from "@/domain/policies/document.policy";
 import type { DocumentDTO, Role } from "@/domain/types";
 import {
@@ -17,6 +17,7 @@ import {
 import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Sheet,
@@ -57,6 +58,7 @@ export function VersionHistorySheet({
   onRestored,
 }: VersionHistorySheetProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const editable = canEdit(effectiveRole);
 
   const {
@@ -72,8 +74,23 @@ export function VersionHistorySheet({
     announcement,
     selectVersion,
     refreshList,
+    loadAllVersions,
+    versionLimit,
     restoreSelected,
   } = useVersionHistory({ documentId, open });
+
+  const filteredVersions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return versions;
+    return versions.filter((v) => {
+      const desc = describeVersion(v.summary).label.toLowerCase();
+      return (
+        desc.includes(q) ||
+        v.createdBy.name.toLowerCase().includes(q) ||
+        formatExactDate(v.createdAt).toLowerCase().includes(q)
+      );
+    });
+  }, [versions, searchQuery]);
 
   const isCurrentSelected =
     versions.length > 0 && selectedId === versions[0].id;
@@ -109,88 +126,153 @@ export function VersionHistorySheet({
               </Button>
             </div>
           ) : (
-            <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)]">
-              <ScrollArea className="max-h-56 shrink-0 border-b border-border/70 md:max-h-none md:border-r md:border-b-0">
-                <div className="space-y-1 p-3" role="listbox" aria-label="Document versions">
-                  {isLoadingList ? (
-                    Array.from({ length: 4 }, (_, i) => (
-                      <div
-                        key={i}
-                        className="space-y-2 rounded-lg border border-border/60 p-3"
+            <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[270px_minmax(0,1fr)]">
+              <div className="flex max-h-60 min-h-0 flex-col border-b border-border/70 md:max-h-none md:border-r md:border-b-0">
+                <div className="shrink-0 space-y-2 border-b border-border/60 p-3">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Filter versions..."
+                      aria-label="Filter version history"
+                      className="h-8 pl-8 text-xs"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span>
+                      {filteredVersions.length} version
+                      {filteredVersions.length === 1 ? "" : "s"}
+                    </span>
+                    {versions.length >= versionLimit && versionLimit < 500 && (
+                      <button
+                        type="button"
+                        onClick={loadAllVersions}
+                        className="font-medium text-primary hover:underline"
                       >
-                        <div className="h-3.5 w-24 animate-pulse rounded bg-muted" />
-                        <div className="h-3 w-32 animate-pulse rounded bg-muted/70" />
-                      </div>
-                    ))
-                  ) : versions.length === 0 ? (
-                    <p className="px-2 py-8 text-center text-xs text-muted-foreground">
-                      No versions recorded yet.
-                    </p>
-                  ) : (
-                    versions.map((ver, idx) => {
-                      const isSelected = ver.id === selectedId;
-                      const isCurrent = idx === 0;
-                      const desc = describeVersion(ver.summary);
-
-                      return (
-                        <button
-                          key={ver.id}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          onClick={() => selectVersion(ver.id)}
-                          className={cn(
-                            "w-full rounded-lg border p-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ring",
-                            isSelected
-                              ? "border-primary/50 bg-accent"
-                              : "border-transparent hover:bg-muted/60"
-                          )}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <span className="text-xs font-medium text-foreground" />
-                                }
-                              >
-                                {formatRelativeTime(ver.createdAt)}
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                {formatExactDate(ver.createdAt)}
-                              </TooltipContent>
-                            </Tooltip>
-                            {isCurrent && (
-                              <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                                Current
-                              </Badge>
-                            )}
-                          </div>
-
-                          <Badge
-                            variant="outline"
-                            className={cn("mt-1.5 h-5 max-w-full truncate text-[10px]", desc.className)}
-                          >
-                            {desc.label}
-                          </Badge>
-
-                          <div className="mt-2 flex items-center gap-1.5">
-                            <UserAvatar
-                              name={ver.createdBy.name}
-                              image={ver.createdBy.image}
-                              avatarColor={ver.createdBy.avatarColor}
-                              size="sm"
-                              className="size-4"
-                            />
-                            <span className="truncate text-[11px] text-muted-foreground">
-                              {ver.createdBy.name}
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })
-                  )}
+                        Load older
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </ScrollArea>
+
+                <ScrollArea className="min-h-0 flex-1">
+                  <div className="space-y-1 p-3" role="listbox" aria-label="Document versions">
+                    {isLoadingList ? (
+                      Array.from({ length: 4 }, (_, i) => (
+                        <div
+                          key={i}
+                          className="space-y-2 rounded-lg border border-border/60 p-3"
+                        >
+                          <div className="h-3.5 w-24 animate-pulse rounded bg-muted" />
+                          <div className="h-3 w-32 animate-pulse rounded bg-muted/70" />
+                        </div>
+                      ))
+                    ) : filteredVersions.length === 0 ? (
+                      <p className="px-2 py-8 text-center text-xs text-muted-foreground">
+                        {versions.length === 0
+                          ? "No versions recorded yet."
+                          : "No versions match your filter."}
+                      </p>
+                    ) : (
+                      filteredVersions.map((ver) => {
+                        const isSelected = ver.id === selectedId;
+                        const isCurrent = versions[0]?.id === ver.id;
+                        const desc = describeVersion(ver.summary);
+
+                        return (
+                          <div
+                            key={ver.id}
+                            className={cn(
+                              "group relative rounded-lg border transition-colors duration-150",
+                              isSelected
+                                ? "border-primary/50 bg-accent"
+                                : "border-transparent hover:bg-muted/60"
+                            )}
+                          >
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => selectVersion(ver.id)}
+                              className="w-full p-2.5 text-left focus-visible:outline-2 focus-visible:outline-ring"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <span className="text-xs font-medium text-foreground" />
+                                    }
+                                  >
+                                    {formatRelativeTime(ver.createdAt)}
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    {formatExactDate(ver.createdAt)}
+                                  </TooltipContent>
+                                </Tooltip>
+                                {isCurrent ? (
+                                  <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                                    Current
+                                  </Badge>
+                                ) : (
+                                  editable && (
+                                    <span
+                                      role="button"
+                                      tabIndex={0}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        selectVersion(ver.id);
+                                        setConfirmOpen(true);
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter" || e.key === " ") {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          selectVersion(ver.id);
+                                          setConfirmOpen(true);
+                                        }
+                                      }}
+                                      className="inline-flex items-center gap-1 rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                                    >
+                                      <RotateCcw className="size-2.5" />
+                                      Restore
+                                    </span>
+                                  )
+                                )}
+                              </div>
+
+                              <Badge
+                                variant="outline"
+                                className={cn("mt-1.5 h-5 max-w-full truncate text-[10px]", desc.className)}
+                              >
+                                {desc.label}
+                              </Badge>
+
+                              <div className="mt-2 flex items-center gap-1.5">
+                                <UserAvatar
+                                  name={ver.createdBy.name}
+                                  image={ver.createdBy.image}
+                                  avatarColor={ver.createdBy.avatarColor}
+                                  size="sm"
+                                  className="size-4"
+                                />
+                                <span className="truncate text-[11px] text-muted-foreground">
+                                  {ver.createdBy.name}
+                                </span>
+                              </div>
+                            </button>
+                          </div>
+                        );
+                      })
+                    )}
+                    {versions.length === 1 && !isLoadingList && (
+                      <p className="mt-2 rounded-lg border border-dashed border-border/70 px-2.5 py-2 text-[11px] text-muted-foreground">
+                        Auto-checkpoints save every 2 min while editing, or click Save version anytime to snapshot.
+                      </p>
+                    )}
+                  </div>
+                </ScrollArea>
+              </div>
 
               <div className="flex min-h-0 min-w-0 flex-col bg-muted/25">
                 <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-background/80 px-4 py-2.5">

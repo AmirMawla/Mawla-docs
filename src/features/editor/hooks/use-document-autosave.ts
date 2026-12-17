@@ -8,6 +8,7 @@ import { ApiClientError, documentsApi } from "@/lib/api-client";
 export type SaveStatus = "saved" | "saving" | "unsaved" | "error";
 
 const AUTOSAVE_DEBOUNCE_MS = 1500;
+const AUTO_SNAPSHOT_INTERVAL_MS = 2 * 60 * 1000;
 const RETRY_BACKOFF_MS = 1200;
 
 interface UseDocumentAutosaveOptions {
@@ -34,6 +35,7 @@ export function useDocumentAutosave({
 
   const latestContentRef = useRef<string>("");
   const lastSavedContentRef = useRef<string>("");
+  const lastSnapshotAtRef = useRef<number>(Date.now());
   const inFlightRef = useRef(false);
   const inFlightPromiseRef = useRef<Promise<boolean> | null>(null);
   const queuedSnapshotRef = useRef(false);
@@ -60,6 +62,7 @@ export function useDocumentAutosave({
       clearTimers();
       latestContentRef.current = html;
       lastSavedContentRef.current = html;
+      lastSnapshotAtRef.current = Date.now();
       hasQueuedFollowUpRef.current = false;
       queuedSnapshotRef.current = false;
       autoRetriedRef.current = false;
@@ -71,22 +74,33 @@ export function useDocumentAutosave({
   );
 
   const executeSave = useCallback(
-    async (createSnapshot: boolean): Promise<boolean> => {
+    async (manualSnapshot: boolean): Promise<boolean> => {
       if (!canEditRef.current) return false;
 
       if (inFlightRef.current) {
         hasQueuedFollowUpRef.current = true;
-        if (createSnapshot) {
+        if (manualSnapshot) {
           queuedSnapshotRef.current = true;
         }
         return (await inFlightPromiseRef.current) ?? true;
       }
 
       const contentToSave = latestContentRef.current;
-      if (!createSnapshot && contentToSave === lastSavedContentRef.current) {
+      if (!manualSnapshot && contentToSave === lastSavedContentRef.current) {
         if (mountedRef.current) setStatus("saved");
         return true;
       }
+
+      const dueForAutoCheckpoint =
+        !manualSnapshot &&
+        contentToSave !== lastSavedContentRef.current &&
+        Date.now() - lastSnapshotAtRef.current >= AUTO_SNAPSHOT_INTERVAL_MS;
+      const shouldCreateSnapshot = manualSnapshot || dueForAutoCheckpoint;
+      const snapshotSummary = manualSnapshot
+        ? "Saved changes"
+        : dueForAutoCheckpoint
+          ? "Auto-saved checkpoint"
+          : undefined;
 
       inFlightRef.current = true;
       if (mountedRef.current) {
@@ -100,14 +114,18 @@ export function useDocumentAutosave({
         try {
           const { document } = await documentsApi.update(documentId, {
             content: contentToSave,
-            createSnapshot,
+            createSnapshot: shouldCreateSnapshot,
+            ...(snapshotSummary ? { summary: snapshotSummary } : {}),
           });
 
           lastSavedContentRef.current = contentToSave;
+          if (shouldCreateSnapshot) {
+            lastSnapshotAtRef.current = Date.now();
+          }
           autoRetriedRef.current = false;
           onSavedRef.current?.(document);
 
-          if (createSnapshot) {
+          if (manualSnapshot) {
             toast.success("Saved");
           }
 
@@ -138,11 +156,11 @@ export function useDocumentAutosave({
             autoRetriedRef.current = true;
             setStatus("saving");
             retryTimerRef.current = setTimeout(() => {
-              void executeSave(createSnapshot);
+              void executeSave(manualSnapshot);
             }, RETRY_BACKOFF_MS);
           } else if (mountedRef.current) {
             setStatus("error");
-            if (createSnapshot) {
+            if (manualSnapshot) {
               toast.error("Failed to save document");
             }
           }

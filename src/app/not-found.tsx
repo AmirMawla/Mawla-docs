@@ -13,7 +13,7 @@ export default function NotFound() {
         <p className="mt-1.5 text-sm text-muted-foreground">
           The page you are looking for doesn&apos;t exist or has been moved.
         </p>
-        <Button render={<Link href="/" />} className="mt-6">
+        <Button render={<Link href="/documents" />} className="mt-6">
           Back to dashboard
         </Button>
       </div>

@@ -85,7 +85,7 @@ export function EditorErrorScreen({
           <Button
             variant="ghost"
             size="sm"
-            render={<Link href="/" />}
+            render={<Link href="/documents" />}
             className="gap-1.5 text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
@@ -112,7 +112,7 @@ export function EditorErrorScreen({
             {config.description}
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            <Button render={<Link href="/" />}>Back to dashboard</Button>
+            <Button render={<Link href="/documents" />}>Back to dashboard</Button>
             {variant === "error" && onRetry && (
               <Button variant="outline" onClick={onRetry}>
                 Retry

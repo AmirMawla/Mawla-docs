@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import {
   ArrowRight,
   Check,
@@ -50,6 +51,8 @@ const FAQ_ITEMS = [
 ] as const;
 
 export function LandingPage() {
+  const { data: session } = useSession();
+  const isSignedIn = Boolean(session?.user);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   return (
@@ -91,22 +94,35 @@ export function LandingPage() {
               </p>
 
               <div className="mawlio-enter mawlio-enter-4 mt-8 flex flex-wrap items-center justify-center gap-3">
-                <Button
-                  size="lg"
-                  render={<Link href="/register" />}
-                  className="group h-11 gap-2 rounded-xl px-6 text-sm font-semibold shadow-sm transition-transform duration-200 active:scale-[0.98]"
-                >
-                  <span>Create free workspace</span>
-                  <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </Button>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  render={<Link href="/login" />}
-                  className="h-11 rounded-xl bg-background/80 px-6 text-sm font-medium backdrop-blur-xs"
-                >
-                  Sign in to workspace
-                </Button>
+                {isSignedIn ? (
+                  <Button
+                    size="lg"
+                    render={<Link href="/documents" />}
+                    className="group h-11 gap-2 rounded-xl px-6 text-sm font-semibold shadow-sm transition-transform duration-200 active:scale-[0.98]"
+                  >
+                    <span>Open your documents</span>
+                    <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      size="lg"
+                      render={<Link href="/register" />}
+                      className="group h-11 gap-2 rounded-xl px-6 text-sm font-semibold shadow-sm transition-transform duration-200 active:scale-[0.98]"
+                    >
+                      <span>Create free workspace</span>
+                      <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </Button>
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      render={<Link href="/login" />}
+                      className="h-11 rounded-xl bg-background/80 px-6 text-sm font-medium backdrop-blur-xs"
+                    >
+                      Sign in to workspace
+                    </Button>
+                  </>
+                )}
               </div>
 
               <div className="mawlio-enter mawlio-enter-4 mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-4">

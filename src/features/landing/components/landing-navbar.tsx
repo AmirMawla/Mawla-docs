@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Menu } from "lucide-react";
+import { ArrowRight, LayoutGrid, Menu } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { UserMenu } from "@/features/auth";
 import {
   Sheet,
   SheetContent,
@@ -25,6 +27,8 @@ const NAV_LINKS = [
 ] as const;
 
 export function LandingNavbar() {
+  const { data: session } = useSession();
+  const isSignedIn = Boolean(session?.user);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("studio");
@@ -136,23 +140,40 @@ export function LandingNavbar() {
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggle />
 
-            <Button
-              variant="ghost"
-              size="sm"
-              render={<Link href="/login" />}
-              className="hidden h-9 rounded-xl px-3.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:inline-flex"
-            >
-              Sign in
-            </Button>
+            {isSignedIn ? (
+              <>
+                <Button
+                  size="sm"
+                  render={<Link href="/documents" />}
+                  className="group h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-sm transition-transform duration-200 active:scale-[0.98] sm:px-4"
+                >
+                  <LayoutGrid className="size-3.5" />
+                  <span>Dashboard</span>
+                  <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                </Button>
+                <UserMenu />
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  render={<Link href="/login" />}
+                  className="hidden h-9 rounded-xl px-3.5 text-xs font-medium text-muted-foreground hover:text-foreground sm:inline-flex"
+                >
+                  Sign in
+                </Button>
 
-            <Button
-              size="sm"
-              render={<Link href="/register" />}
-              className="group h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-sm transition-transform duration-200 active:scale-[0.98] sm:px-4"
-            >
-              <span>Start writing</span>
-              <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </Button>
+                <Button
+                  size="sm"
+                  render={<Link href="/register" />}
+                  className="group h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold shadow-sm transition-transform duration-200 active:scale-[0.98] sm:px-4"
+                >
+                  <span>Start writing</span>
+                  <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                </Button>
+              </>
+            )}
 
             {/* Mobile Menu Drawer */}
             <div className="lg:hidden">
@@ -207,21 +228,34 @@ export function LandingNavbar() {
                   </nav>
 
                   <div className="space-y-2 border-t border-border/80 p-4">
-                    <Button
-                      variant="outline"
-                      render={<Link href="/login" />}
-                      onClick={() => setMobileOpen(false)}
-                      className="h-10 w-full rounded-xl"
-                    >
-                      Sign in to workspace
-                    </Button>
-                    <Button
-                      render={<Link href="/register" />}
-                      onClick={() => setMobileOpen(false)}
-                      className="h-10 w-full rounded-xl"
-                    >
-                      Create free workspace
-                    </Button>
+                    {isSignedIn ? (
+                      <Button
+                        render={<Link href="/documents" />}
+                        onClick={() => setMobileOpen(false)}
+                        className="h-10 w-full gap-2 rounded-xl"
+                      >
+                        <LayoutGrid className="size-4" />
+                        Open Dashboard
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          variant="outline"
+                          render={<Link href="/login" />}
+                          onClick={() => setMobileOpen(false)}
+                          className="h-10 w-full rounded-xl"
+                        >
+                          Sign in to workspace
+                        </Button>
+                        <Button
+                          render={<Link href="/register" />}
+                          onClick={() => setMobileOpen(false)}
+                          className="h-10 w-full rounded-xl"
+                        >
+                          Create free workspace
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </SheetContent>
               </Sheet>

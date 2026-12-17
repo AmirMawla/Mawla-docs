@@ -6,6 +6,7 @@ import {
   ChevronRight,
   FilePlus2,
   Folder as FolderIcon,
+  FolderPlus,
   Loader2,
   Upload,
 } from "lucide-react";
@@ -13,6 +14,15 @@ import { useSession } from "next-auth/react";
 import type { DocumentListItemDTO } from "@/domain/types";
 import { AppNavbar } from "@/components/layout/app-navbar";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/tabs";
 import {
   DashboardToolbar,
@@ -28,6 +38,7 @@ import {
   type DriveSection,
 } from "@/features/dashboard/components/drive-sidebar";
 import { EmptyState } from "@/features/dashboard/components/empty-state";
+import { FolderItem } from "@/features/dashboard/components/folder-item";
 import { ImportFileDialog } from "@/features/dashboard/components/import-file-dialog";
 import { RenameDocumentDialog } from "@/features/dashboard/components/rename-document-dialog";
 import { TagsDialog } from "@/features/dashboard/components/tags-dialog";
@@ -39,9 +50,17 @@ import {
   sortDocuments,
   type DocumentSortOption,
 } from "@/features/dashboard/utils/document-helpers";
+import { cn } from "@/lib/utils";
 
-const VIEW_STORAGE_KEY = "mawlio_dashboard_view";
+const VIEW_STORAGE_KEY = "mawlio_dashboard_view_v2";
 const RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+const GRID_CLASS_BY_VIEW: Record<Exclude<ViewMode, "list">, string> = {
+  large: "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3",
+  medium: "grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4",
+  small:
+    "grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
+};
 
 export function DashboardView() {
   const router = useRouter();
@@ -52,13 +71,16 @@ export function DashboardView() {
   const [driveSection, setDriveSection] = useState<DriveSection>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<DocumentSortOption>("updatedAt");
-  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  const [viewMode, setViewMode] = useState<ViewMode>("large");
 
   const [isCreating, setIsCreating] = useState(false);
   const [creatingTemplateId, setCreatingTemplateId] = useState<string | null>(
     null
   );
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isNewFolderOpen, setIsNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [renameTarget, setRenameTarget] = useState<DocumentListItemDTO | null>(
     null
   );
@@ -70,8 +92,15 @@ export function DashboardView() {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(VIEW_STORAGE_KEY);
-      if (saved === "grid" || saved === "list") {
+      if (
+        saved === "large" ||
+        saved === "medium" ||
+        saved === "small" ||
+        saved === "list"
+      ) {
         setViewMode(saved);
+      } else if (saved === "grid") {
+        setViewMode("large");
       }
     } catch {
       // Ignore storage restrictions
@@ -128,6 +157,19 @@ export function DashboardView() {
     }
   }
 
+  async function handleCreateFolderSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newFolderName.trim();
+    if (!trimmed || isCreatingFolder) return;
+    setIsCreatingFolder(true);
+    const created = await createFolder(trimmed);
+    setIsCreatingFolder(false);
+    if (created) {
+      setNewFolderName("");
+      setIsNewFolderOpen(false);
+    }
+  }
+
   async function handleSelectTemplate(template: DocumentTemplate) {
     if (creatingTemplateId || isCreating) return;
     setCreatingTemplateId(template.id);
@@ -155,6 +197,24 @@ export function DashboardView() {
     () => allActive.filter((doc) => doc.isStarred),
     [allActive]
   );
+
+  // Merge folders into the main Drive workspace view for All & Owned sections
+  const showMergedFolders = driveSection === "all" || driveSection === "owned";
+
+  const visibleFolders = useMemo(() => {
+    if (!showMergedFolders) return [];
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = q
+      ? folders.filter((f) => f.name.toLowerCase().includes(q))
+      : folders;
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "title") return a.name.localeCompare(b.name);
+      if (sortBy === "createdAt") {
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      }
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    });
+  }, [folders, searchQuery, showMergedFolders, sortBy]);
 
   const baseDocuments = useMemo(() => {
     if (driveSection === "owned") return owned;
@@ -202,10 +262,11 @@ export function DashboardView() {
         : "all";
 
   const firstName = session?.user?.name?.split(" ")[0] ?? "there";
+  const hasAnything = visibleFolders.length > 0 || visibleDocuments.length > 0;
 
   return (
     <div className="min-h-screen bg-background">
-      <AppNavbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+      <AppNavbar />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
         <section className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-border/75 bg-card/85 px-5 py-5 shadow-2xs backdrop-blur-xs sm:flex-row sm:items-center sm:px-6">
@@ -219,12 +280,24 @@ export function DashboardView() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setNewFolderName("");
+                setIsNewFolderOpen(true);
+              }}
+              className="h-9 gap-1.5 rounded-xl px-3.5"
+            >
+              <FolderPlus className="size-4" />
+              New folder
+            </Button>
             <Button
               type="button"
               variant="outline"
               onClick={() => setIsImportOpen(true)}
-              className="h-9 gap-1.5 px-3.5"
+              className="h-9 gap-1.5 rounded-xl px-3.5"
             >
               <Upload className="size-4" />
               Import file
@@ -233,7 +306,7 @@ export function DashboardView() {
               type="button"
               disabled={isCreating}
               onClick={handleCreate}
-              className="h-9 gap-1.5 px-4 shadow-xs"
+              className="h-9 gap-1.5 rounded-xl px-4 shadow-xs"
             >
               {isCreating ? (
                 <>
@@ -283,11 +356,11 @@ export function DashboardView() {
                     onClick={() => setDriveSection("all")}
                     className="text-muted-foreground hover:text-foreground"
                   >
-                    All Documents
+                    My Drive
                   </button>
                   <ChevronRight className="size-3.5 text-muted-foreground" />
                   <span className="inline-flex items-center gap-1.5 text-foreground">
-                    <FolderIcon className="size-3.5 text-primary" />
+                    <FolderIcon className="size-3.5 text-amber-500" />
                     {activeFolder.name}
                   </span>
                 </div>
@@ -325,56 +398,177 @@ export function DashboardView() {
                 />
               ) : isLoading || isLoadingSession ? (
                 <DocumentSkeletons viewMode={viewMode} />
-              ) : visibleDocuments.length === 0 ? (
+              ) : !hasAnything ? (
                 <EmptyState
                   variant={emptyVariant}
                   onCreateDocument={handleCreate}
                   onImportFile={() => setIsImportOpen(true)}
                   onClearSearch={() => setSearchQuery("")}
                 />
-              ) : viewMode === "grid" ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {visibleDocuments.map((doc) => (
-                    <DocumentCard
-                      key={doc.id}
-                      document={doc}
-                      folders={folders}
-                      isTrashView={isTrashView}
-                      onRename={setRenameTarget}
-                      onDelete={setDeleteTarget}
-                      onToggleStar={(d) => void toggleStar(d)}
-                      onMoveToFolder={(d, folderId) =>
-                        void moveToFolder(d, folderId)
-                      }
-                      onEditTags={setTagsTarget}
-                      onRestore={(d) => void restoreDocument(d)}
-                    />
-                  ))}
+              ) : viewMode === "list" ? (
+                <div className="space-y-5">
+                  {visibleFolders.length > 0 && (
+                    <section aria-label="Folders" className="space-y-2">
+                      <div className="flex items-center justify-between px-1">
+                        <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                          Folders ({visibleFolders.length})
+                        </h2>
+                      </div>
+                      <div className="space-y-2">
+                        {visibleFolders.map((folder) => (
+                          <FolderItem
+                            key={folder.id}
+                            folder={folder}
+                            viewMode="list"
+                            onOpen={(id) => setDriveSection(`folder:${id}`)}
+                            onDelete={(id) => {
+                              void deleteFolder(id).then((ok) => {
+                                if (ok && activeFolderId === id) {
+                                  setDriveSection("all");
+                                }
+                              });
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {visibleDocuments.length > 0 && (
+                    <section aria-label="Documents" className="space-y-2">
+                      {visibleFolders.length > 0 && (
+                        <div className="flex items-center justify-between px-1">
+                          <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                            Documents ({visibleDocuments.length})
+                          </h2>
+                        </div>
+                      )}
+                      <div className="space-y-2.5">
+                        {visibleDocuments.map((doc) => (
+                          <DocumentListRow
+                            key={doc.id}
+                            document={doc}
+                            folders={folders}
+                            isTrashView={isTrashView}
+                            onRename={setRenameTarget}
+                            onDelete={setDeleteTarget}
+                            onToggleStar={(d) => void toggleStar(d)}
+                            onMoveToFolder={(d, folderId) =>
+                              void moveToFolder(d, folderId)
+                            }
+                            onEditTags={setTagsTarget}
+                            onRestore={(d) => void restoreDocument(d)}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {visibleDocuments.map((doc) => (
-                    <DocumentListRow
-                      key={doc.id}
-                      document={doc}
-                      folders={folders}
-                      isTrashView={isTrashView}
-                      onRename={setRenameTarget}
-                      onDelete={setDeleteTarget}
-                      onToggleStar={(d) => void toggleStar(d)}
-                      onMoveToFolder={(d, folderId) =>
-                        void moveToFolder(d, folderId)
-                      }
-                      onEditTags={setTagsTarget}
-                      onRestore={(d) => void restoreDocument(d)}
-                    />
-                  ))}
+                <div className="space-y-6">
+                  {visibleFolders.length > 0 && (
+                    <section aria-label="Folders" className="space-y-3">
+                      <div className="flex items-center justify-between px-1">
+                        <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                          Folders ({visibleFolders.length})
+                        </h2>
+                      </div>
+                      <div className={cn(GRID_CLASS_BY_VIEW[viewMode])}>
+                        {visibleFolders.map((folder) => (
+                          <FolderItem
+                            key={folder.id}
+                            folder={folder}
+                            viewMode={viewMode}
+                            onOpen={(id) => setDriveSection(`folder:${id}`)}
+                            onDelete={(id) => {
+                              void deleteFolder(id).then((ok) => {
+                                if (ok && activeFolderId === id) {
+                                  setDriveSection("all");
+                                }
+                              });
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {visibleDocuments.length > 0 && (
+                    <section aria-label="Documents" className="space-y-3">
+                      {visibleFolders.length > 0 && (
+                        <div className="flex items-center justify-between px-1">
+                          <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                            Documents ({visibleDocuments.length})
+                          </h2>
+                        </div>
+                      )}
+                      <div className={cn(GRID_CLASS_BY_VIEW[viewMode])}>
+                        {visibleDocuments.map((doc) => (
+                          <DocumentCard
+                            key={doc.id}
+                            document={doc}
+                            folders={folders}
+                            density={viewMode}
+                            isTrashView={isTrashView}
+                            onOpenFolder={(id) => setDriveSection(`folder:${id}`)}
+                            onRename={setRenameTarget}
+                            onDelete={setDeleteTarget}
+                            onToggleStar={(d) => void toggleStar(d)}
+                            onMoveToFolder={(d, folderId) =>
+                              void moveToFolder(d, folderId)
+                            }
+                            onEditTags={setTagsTarget}
+                            onRestore={(d) => void restoreDocument(d)}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 </div>
               )}
             </Tabs>
           </div>
         </div>
       </main>
+
+      <Dialog open={isNewFolderOpen} onOpenChange={setIsNewFolderOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FolderPlus className="size-4 text-primary" />
+              Create new folder
+            </DialogTitle>
+            <DialogDescription>
+              Group related documents inside a shared Drive-style folder.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => void handleCreateFolderSubmit(e)} className="space-y-3">
+            <Input
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              placeholder="e.g. Engineering RFCs"
+              aria-label="Folder name"
+              maxLength={60}
+              autoFocus
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsNewFolderOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isCreatingFolder || !newFolderName.trim()}
+              >
+                {isCreatingFolder ? "Creating..." : "Create folder"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <ImportFileDialog
         open={isImportOpen}

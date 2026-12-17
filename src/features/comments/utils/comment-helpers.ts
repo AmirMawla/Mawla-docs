@@ -111,7 +111,7 @@ export function countComments(comments: CommentDTO[]): {
   return { open, resolved, all };
 }
 
-const MENTION_TOKEN_REGEX = /(@[A-Za-z0-9._-]+(?:\s[A-Za-z0-9._-]+)?)/g;
+const MENTION_TOKEN_REGEX = /(@[A-Za-z0-9._-]+)/g;
 
 export function parseBodyWithMentions(body: string): CommentBodySegment[] {
   if (!body) return [];

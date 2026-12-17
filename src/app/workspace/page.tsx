@@ -1,10 +1,5 @@
-import type { Metadata } from "next";
-import { DashboardView } from "@/features/dashboard";
-
-export const metadata: Metadata = {
-  title: "Workspace",
-};
+import { redirect } from "next/navigation";
 
 export default function WorkspacePage() {
-  return <DashboardView />;
+  redirect("/documents");
 }

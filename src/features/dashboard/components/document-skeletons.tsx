@@ -1,5 +1,7 @@
+import type { ViewMode } from "@/features/dashboard/components/dashboard-toolbar";
+
 interface DocumentSkeletonsProps {
-  viewMode: "grid" | "list";
+  viewMode: ViewMode;
   count?: number;
 }
 

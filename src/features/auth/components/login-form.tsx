@@ -24,8 +24,8 @@ function mapAuthError(errorCode: string | null): string | null {
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const rawCallback = searchParams.get("callbackUrl") || "/";
-  const callbackUrl = rawCallback.startsWith("/") ? rawCallback : "/";
+  const rawCallback = searchParams.get("callbackUrl") || "/documents";
+  const callbackUrl = rawCallback.startsWith("/") ? rawCallback : "/documents";
   const urlError = mapAuthError(searchParams.get("error"));
 
   const [email, setEmail] = useState("");

@@ -65,7 +65,7 @@ export function RegisterForm() {
         return;
       }
 
-      router.push("/");
+      router.push("/documents");
       router.refresh();
     } catch (err) {
       setError(

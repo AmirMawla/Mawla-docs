@@ -252,10 +252,12 @@ export class DocumentService {
 
   async listVersions(
     documentId: string,
-    userId: string
+    userId: string,
+    limit = 200
   ): Promise<VersionSummaryDTO[]> {
     await this.resolveRoleOrThrow(documentId, userId);
-    return this.versionRepo.findSummariesByDocumentId(documentId, 50);
+    const boundedLimit = Math.max(1, Math.min(500, Math.floor(limit)));
+    return this.versionRepo.findSummariesByDocumentId(documentId, boundedLimit);
   }
 
   async getVersion(

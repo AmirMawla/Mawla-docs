@@ -232,9 +232,9 @@ export const sharesApi = {
 };
 
 export const versionsApi = {
-  list: (documentId: string, signal?: AbortSignal) =>
+  list: (documentId: string, signal?: AbortSignal, limit = 200) =>
     requestJson<{ versions: VersionSummaryDTO[] }>(
-      `/api/documents/${documentId}/versions`,
+      `/api/documents/${documentId}/versions?limit=${limit}`,
       { signal }
     ),
 

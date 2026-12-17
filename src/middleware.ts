@@ -37,7 +37,7 @@ export default auth((req) => {
   }
 
   if (PUBLIC_AUTH_ROUTES.has(pathname) && isAuthenticated) {
-    return NextResponse.redirect(new URL("/", req.nextUrl.origin));
+    return NextResponse.redirect(new URL("/documents", req.nextUrl.origin));
   }
 
   return NextResponse.next();

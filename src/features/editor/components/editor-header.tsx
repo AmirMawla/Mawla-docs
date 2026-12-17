@@ -154,7 +154,7 @@ export function EditorHeader({
             <TooltipTrigger
               render={
                 <Link
-                  href="/"
+                  href="/documents"
                   aria-label="Back to documents"
                   className="group/home inline-flex shrink-0 items-center gap-1 rounded-xl border border-border/70 bg-card/90 p-1 pr-2 shadow-2xs transition-all duration-150 hover:border-primary/40 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring"
                 />

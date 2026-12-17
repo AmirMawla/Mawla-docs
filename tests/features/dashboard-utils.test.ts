@@ -6,6 +6,8 @@ import {
   getInitials,
   sortDocuments,
 } from "@/features/dashboard/utils/document-helpers";
+import { DOCUMENT_TEMPLATES } from "@/features/dashboard/templates/document-templates";
+import { SanitizeHtmlContentSanitizer } from "@/infrastructure/security/sanitize-html.sanitizer";
 import { TEST_USERS } from "../helpers/builders";
 
 function makeListItem(
@@ -92,5 +94,15 @@ describe("dashboard utils", () => {
     expect(sortDocuments([older, newer], "createdAt").map((d) => d.id)).toEqual(
       ["2", "1"]
     );
+  });
+
+  it("provides complete templates including Amir Abdelmawla CV that survive HTML sanitization", () => {
+    const sanitizer = new SanitizeHtmlContentSanitizer();
+    const cv = DOCUMENT_TEMPLATES.find((t) => t.id === "amir-cv");
+    expect(cv).toBeDefined();
+    const sanitized = sanitizer.sanitize(cv!.content);
+    expect(sanitized).toContain("AMIR ABDELMAWLA AMIN");
+    expect(sanitized).toContain("AWS Certified Cloud Practitioner");
+    expect(sanitized).toContain("Integrated City Management System");
   });
 });
